@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DSH mobile companion bridge",
+    "description": "Mirrors current and historical todo lists to a paired HarmonyOS phone and lets that phone approve or reject DSH permission requests. The phone is asked first; an unanswered request falls back to the desktop prompt after the configured timeout. Every grant applies to one request only. When a paired phone opens a task, it can read that task's human-visible conversation text and send follow-up messages through DSH to continue the same session. Files explicitly presented as deliverables through DSH's present tool can be downloaded one at a time after event-coordinate verification; only name, description and size are listed, never the absolute host path, and the default full-file cap is 32 MB. The plugin starts a private bearer-authenticated localhost listener for your own HTTPS reverse proxy. Run bin/dsh-mobile-admin.ps1 from the plugin directory to issue a one-time pairing code, review devices, revoke access, view the audit trail, or send a harmless connectivity-test request. Task snapshots do not include chat text; sent message bodies and downloaded file contents are not written to the bridge audit. Approval mode must allow prompts (ask); danger-full-access/never produces none. Disabling the plugin closes the listener and delegates unanswered requests to the desktop."
+  }
+}

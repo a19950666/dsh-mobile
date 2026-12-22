@@ -1,0 +1,11 @@
+- insert:
+    - id: dsh-mobile-bridge
+      name: '@local/dsh-mobile-bridge'
+      config:
+        listenHost: 127.0.0.1
+        listenPort: 39421
+        basePath: ''
+        approvalFallbackMs: 45000
+        pollIntervalMs: 15000
+        maxSessions: 24
+        maxHistoryTurns: 8

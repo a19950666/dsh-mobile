@@ -1,0 +1,9 @@
+{
+  "name": "entry",
+  "version": "1.12.1",
+  "description": "DSH 随行主模块",
+  "main": "",
+  "author": "",
+  "license": "MIT",
+  "dependencies": {}
+}

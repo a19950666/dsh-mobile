@@ -1,0 +1,11 @@
+{
+  "app": {
+    "bundleName": "com.dsh.companion",
+    "vendor": "local",
+    "versionCode": 1120100,
+    "versionName": "1.12.1",
+    "buildVersion": "1",
+    "icon": "$media:layered_image",
+    "label": "$string:app_name"
+  }
+}

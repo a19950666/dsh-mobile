@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "同步 DSH 工作区任务并在手机上确认权限请求"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "DSH 随行手机伴侣"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "DSH 随行"
+    },
+    {
+      "name": "permission_microphone_reason",
+      "value": "用于按住说话，将语音在你确认后转为文字发送给电脑端 DSH"
+    }
+  ]
+}

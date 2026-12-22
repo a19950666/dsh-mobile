@@ -1,0 +1,15 @@
+# HarmonyOS / hvigor build outputs and local tooling caches
+harmony/.hvigor/
+harmony/.idea/
+harmony/oh_modules/
+harmony/local.properties
+harmony/**/build/
+**/oh_modules/
+**/.hvigor/
+**/__pycache__/
+*.hprof
+
+# Local bridge state never belongs in source control (default lives under ~/.dsh)
+**/mobile-bridge/state.json
+**/mobile-bridge/runtime.json
+**/mobile-bridge/admin-token.txt
