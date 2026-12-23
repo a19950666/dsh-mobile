@@ -134,7 +134,7 @@ export class ApiClient {
       code: code,
       deviceName: deviceName,
       platform: 'HarmonyOS NEXT',
-      appVersion: '1.12.1'
+      appVersion: '1.13.0'
     };
     const raw = await this.requestText(http.RequestMethod.POST, '/v1/pair', '', JSON.stringify(payload));
     this.throwIfError(raw);

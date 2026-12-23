@@ -6,24 +6,24 @@
 
 | 项目 | 值 |
 |---|---|
-| 应用版本 | `1.12.1` / versionCode `1120100` |
-| 桥接版本 | `1.12.1`，协议 `v1` |
+| 应用版本 | `1.13.0` / versionCode `1130000` |
+| 桥接版本 | `1.13.0`，协议 `v1` |
 | HarmonyOS 模式 | release / 未签名 |
-| 最终 HAP | `releases/DSH-Suixing-1.12.1-harmony-release-unsigned.hap` |
-| HAP 大小 | 503,493 字节 |
-| SHA-256 | `205d8930754e2e31e67762445830d152644f66c91e7c48cc35697db790677039` |
+| 最终 HAP | `releases/DSH-Suixing-1.13.0-harmony-release-unsigned.hap` |
+| HAP 大小 | 510,869 字节 |
+| SHA-256 | `aafaea3a4365e184d6c9703fff26de7e1c96a928521c4738c75d36bc98d4127b` |
 | 权限 | INTERNET、MICROPHONE |
 
 `/health` 正常响应包含：
 
 ```json
-{"ok":true,"service":"dsh-mobile-bridge","protocol":1,"version":"1.12.1"}
+{"ok":true,"service":"dsh-mobile-bridge","protocol":1,"version":"1.13.0"}
 ```
 
 ## 2. 自动化验证
 
-- 桥接行为测试：**35/35 通过**（`npm test`）。
-- 架构适应度检查：**PASS**，20 个源码模块、25 条本地依赖、0 违规、0 模块环（`npm run check:architecture`）。
+- 桥接行为测试：**37/37 通过**（`npm test`）。
+- 架构适应度检查：**PASS**，22 个源码模块、28 条本地依赖、0 违规、0 模块环（`npm run check:architecture`）。
 - HarmonyOS debug 构建：成功。
 - HarmonyOS release 构建：成功；解包 10 个条目，无损坏项；`module.json` 验证版本、模式与非调试标志。
 - 源码中的个人网络标识扫描：真实部署地址、自有域名、服务器/内网地址、IPv6 前缀与相关日志均已清除；仅保留软件运行必需的回环监听和测试保留地址。
@@ -50,10 +50,10 @@
 - 系统通知权限、后台通知、点击后刷新最新快照/对话/余额。
 - 低余额设置、通知、恢复撤销与持久化冷却。
 - 手机端会话统计状态条，读数随新步骤实时变化。
-- 手机端分层解耦后的 debug 与 release 编译，以及桥接 35 项测试。
+- 手机端分层解耦后的 debug 与 release 编译，以及桥接 37 项测试。
 
 ## 4. 验证边界
 
 - 真机上的最终签名与厂商系统差异需由设备方的签名包验证；本仓库的 release HAP 未签名。
-- 1.12.1 是内部结构重构版本，没有新增网络协议或 UI 功能；该版完成了 debug/release 编译与桥接行为回归，但未在该版本完成新的模拟器安装回归。
+- 1.13.0 运行时状态条：新增 `runtime-presenter` 与 `craft-status` 单元测试，桥接共37/37通过。真实 debug 包在模拟器对话页显示 `完全权限 · 桥 开 · 净室模式 · 1214 DeepSeek-V4.1-Flash High`，与桌面工具栏一致；截图未纳入仓库。最终 release 构建成功并校验版本1130000/release/非调试。
 - 本报告不包含任何真实部署地址、凭据、设备 token 或服务器/路由器管理材料。

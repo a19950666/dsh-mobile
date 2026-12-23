@@ -15,6 +15,7 @@ import {
   PairDto,
   RunProgressModel,
   SessionMetricsModel,
+  SessionRuntimeModel,
   SavedConnection,
   SendMessageDto,
   SnapshotDto,
@@ -165,6 +166,7 @@ struct Index {
   @State imageRenderVersion: number = 0;
   @State runProgress: RunProgressModel = new RunProgressModel();
   @State sessionMetrics: SessionMetricsModel = new SessionMetricsModel();
+  @State sessionRuntime: SessionRuntimeModel = new SessionRuntimeModel();
   @State balanceAlert: BalanceAlertModel = new BalanceAlertModel();
   @State balanceAlertSaving: boolean = false;
   @State notificationPermission: boolean = false;
@@ -912,6 +914,7 @@ struct Index {
     this.conversationRunning = false;
     this.runProgress = new RunProgressModel();
     this.sessionMetrics = new SessionMetricsModel();
+    this.sessionRuntime = new SessionRuntimeModel();
     this.deliverables = [];
     this.deliverablesError = '';
     this.deliverablesRefreshing = false;
@@ -956,6 +959,7 @@ struct Index {
     this.conversationRunning = task.running;
     this.runProgress = new RunProgressModel();
     this.sessionMetrics = new SessionMetricsModel();
+    this.sessionRuntime = new SessionRuntimeModel();
     this.deliverables = [];
     this.deliverablesError = '';
     this.deliverablesRefreshing = false;
@@ -1059,6 +1063,7 @@ struct Index {
       this.conversationRunning = conversation.running;
       this.runProgress = conversation.progress;
       this.sessionMetrics = conversation.metrics;
+      this.sessionRuntime = conversation.runtime;
       this.conversationError = '';
       if (!silent || conversation.messages.length + remainingPending.length !== previousCount) {
         this.scrollConversationToBottom();
@@ -4150,7 +4155,7 @@ struct Index {
               this.confirmForget();
             })
 
-          Text('DSH 随行 1.12.1 · 协议版本 1')
+          Text('DSH 随行 1.13.0 · 协议版本 1')
             .fontSize(12)
             .fontColor('#93A0B5')
             .textAlign(TextAlign.Center)
@@ -4228,6 +4233,75 @@ struct Index {
     .backgroundColor(C_SURFACE)
     .border({ width: { top: 1 }, color: C_LINE })
     .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  SessionRuntimeBar() {
+    if (this.sessionRuntime.available) {
+      Scroll() {
+        Row() {
+          if (this.sessionRuntime.permissionLabel.length > 0) {
+            Text('◇ ')
+              .fontSize(12)
+              .fontColor('#41536E')
+            Text(this.sessionRuntime.permissionLabel)
+              .fontSize(12)
+              .fontColor('#263652')
+              .fontWeight(FontWeight.Medium)
+              .margin({ right: 4 })
+            Text('⌄')
+              .fontSize(11)
+              .fontColor(C_MUTED)
+              .margin({ right: 14 })
+          }
+          if (this.sessionRuntime.craftAvailable) {
+            Text('●')
+              .fontSize(8)
+              .fontColor(this.sessionRuntime.craftBridgeEnabled ? '#F5A623' : '#B8C2D0')
+              .margin({ right: 5 })
+            Text(this.sessionRuntime.craftBridgeEnabled ? '桥 开' : '桥 关')
+              .fontSize(12)
+              .fontColor('#3E4A5F')
+              .margin({ right: 13 })
+            Text('●')
+              .fontSize(8)
+              .fontColor(this.sessionRuntime.craftMode === 'deep' ? C_GREEN : '#C7D0DC')
+              .margin({ right: 5 })
+            Text(this.sessionRuntime.craftMode === 'deep' ? '深度模式' : '净室模式')
+              .fontSize(12)
+              .fontColor('#3E4A5F')
+              .margin({ right: 14 })
+          }
+          if (this.sessionRuntime.modelName.length > 0) {
+            if (this.sessionRuntime.modelBadge.length > 0) {
+              Text(this.sessionRuntime.modelBadge)
+                .fontSize(10)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(C_PRIMARY)
+                .backgroundColor(C_PRIMARY_SOFT)
+                .borderRadius(9)
+                .padding({ left: 7, right: 7, top: 2, bottom: 2 })
+                .margin({ right: 6 })
+            }
+            Text(this.sessionRuntime.modelName
+              + (this.sessionRuntime.modelEffort.length > 0 ? ' ' + this.sessionRuntime.modelEffort : ''))
+              .fontSize(12)
+              .fontColor('#263652')
+              .maxLines(1)
+              .margin({ right: 4 })
+            Text('⌄')
+              .fontSize(11)
+              .fontColor(C_MUTED)
+          }
+        }
+        .alignItems(VerticalAlign.Center)
+        .padding({ left: 14, right: 14, top: 8, bottom: 5 })
+      }
+      .width('100%')
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .backgroundColor(C_SURFACE)
+    }
   }
 
   @Builder
@@ -4946,6 +5020,7 @@ struct Index {
           .backgroundColor(C_RED_SOFT)
       }
 
+      this.SessionRuntimeBar()
       this.SessionMetricsBar()
 
       Column() {

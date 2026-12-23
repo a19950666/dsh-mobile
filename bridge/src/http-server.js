@@ -434,6 +434,7 @@ export function createBridgeHttpServer({ bridge, store, config, logger }) {
           running: result?.running === true,
           progress: result?.progress ?? null,
           metrics: result?.metrics ?? null,
+          runtime: result?.runtime ?? null,
           generatedAt: Date.now(),
         })
       } catch (error) {

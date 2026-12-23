@@ -4,7 +4,7 @@ import { truncateText } from './text.js'
 export { truncateText } from './text.js'
 
 export const PROTOCOL_VERSION = 1
-export const BRIDGE_VERSION = '1.12.1'
+export const BRIDGE_VERSION = '1.13.0'
 export const TOOL_CALL_TEXT_LIMIT = 4000
 export const TOOL_STRING_LIMIT = 1200
 export const TODO_TEXT_LIMIT = 500

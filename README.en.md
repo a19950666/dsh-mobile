@@ -2,7 +2,7 @@
 
 **Bring DeepSeek Harness to a HarmonyOS NEXT phone.** A lightweight host bridge runs on the desktop and a native ArkTS / ArkUI client runs on the phone. After pairing you can follow tasks, receive permission requests and decide them from the phone, continue conversations, save presented artifacts, and receive local notifications for task completion or low account balance.
 
-Current version: **1.12.1** (bridge protocol `v1`).
+Current version: **1.13.0** (bridge protocol `v1`).
 
 > Privacy: this repository contains only generic source and deployment templates. It does not contain real server addresses, owned domain names, router/LAN identifiers, administrative keys, device tokens, or real conversation screenshots. Hostnames in examples are placeholders; numeric loopback and reserved test addresses remain only where the software's local transport or tests require them.
 
@@ -16,6 +16,7 @@ Current version: **1.12.1** (bridge protocol `v1`).
 - **Local notifications**: completion/failure/attention and approval requests; tapping forces a fresh snapshot and opens the latest entry.
 - **Low-balance alert**: periodic check of the real wallet balance, configurable threshold, severity cooldown, and withdrawal after recovery or disabling. Only balance/threshold/state/time are stored.
 - **Session metrics strip**: DSH-compatible turns/steps, decode `tok/s`, cumulative tokens, cache-hit rate and context occupancy.
+- **1.13.0 runtime status strip**: above the metrics, matching the desktop composer toolbar — effective permission preset, Craft plugin MCP bridge on/off and clean/deep mode, model revision badge (for example 1214), display name and reasoning effort (for example DeepSeek-V4.1-Flash High). Read-only aggregation from session state and the optional plugin’s local state files; no plugin-management action is performed.
 - **Voice and images**: speech-to-text fills the composer for editing; images are selected through the system picker.
 
 ## Repository layout
@@ -60,7 +61,7 @@ cd bridge
 .\bin\dsh-mobile-admin.cmd status
 ```
 
-A healthy bridge reports `version: 1.12.1`, protocol `1`, service `dsh-mobile-bridge`.
+A healthy bridge reports `version: 1.13.0`, protocol `1`, service `dsh-mobile-bridge`.
 
 ### Configuration
 
@@ -108,18 +109,18 @@ npm test
 npm run check:architecture
 ```
 
-- **Bridge behavior tests**: 35 passing; protocol, approval queue, balance alerts, session/todo projection, conversation/progress/metrics, file/download boundaries, HTTP auth and SSE.
-- **Architecture guard**: enforces inward static imports, infrastructure-free domain code and acyclic local dependencies. Current result: 20 source modules, 25 local edges, zero violations and zero cycles.
+- **Bridge behavior tests**: 37 passing; protocol, approval queue, balance alerts, session/todo projection, conversation/progress/metrics, file/download boundaries, HTTP auth and SSE.
+- **Architecture guard**: enforces inward static imports, infrastructure-free domain code and acyclic local dependencies. Current result: 22 source modules, 28 local edges, zero violations and zero cycles.
 - Harmony builds require DevEco Studio / hvigor and its SDK; they are outside the Node bridge test suite.
 
 ## Version and artifact
 
-- Version: **1.12.1**
+- Version: **1.13.0**
 - HarmonyOS `versionCode`: **1120100**
 - Bridge protocol: **v1**
-- Release HAP: `releases/DSH-Suixing-1.12.1-harmony-release-unsigned.hap`
-- Size: **503,493 bytes**
-- SHA-256: `205d8930754e2e31e67762445830d152644f66c91e7c48cc35697db790677039`
+- Release HAP: `releases/DSH-Suixing-1.13.0-harmony-release-unsigned.hap`
+- Size: **510,869 bytes**
+- SHA-256: `aafaea3a4365e184d6c9703fff26de7e1c96a928521c4738c75d36bc98d4127b`
 
 Before publishing this sanitized snapshot we removed real network addresses, owned domains, host/router identifiers, historical deployment logs and screenshots. Git history was rewritten so earlier commits are no longer part of the repository.
 

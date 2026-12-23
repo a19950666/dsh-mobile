@@ -57,6 +57,7 @@ export interface ConversationDto {
   running?: boolean;
   progress?: RunProgressDto | null;
   metrics?: SessionMetricsDto | null;
+  runtime?: SessionRuntimeDto | null;
   generatedAt?: number;
 }
 
@@ -82,6 +83,31 @@ export interface SessionMetricsDto {
   contextPercent?: number | null;
   contextUsedTokens?: number;
   contextWindow?: number;
+}
+
+export interface SessionRuntimeDto {
+  permission?: RuntimePermissionDto | null;
+  model?: RuntimeModelDto | null;
+  craft?: RuntimeCraftDto | null;
+}
+
+export interface RuntimePermissionDto {
+  id?: string;
+  label?: string;
+}
+
+export interface RuntimeModelDto {
+  id?: string;
+  provider?: string;
+  name?: string;
+  effort?: string | null;
+  badge?: string;
+}
+
+export interface RuntimeCraftDto {
+  available?: boolean;
+  bridgeEnabled?: boolean;
+  mode?: string;
 }
 
 export interface SendMessageDto {
@@ -284,6 +310,7 @@ export class ConversationModel {
   running: boolean = false;
   progress: RunProgressModel = new RunProgressModel();
   metrics: SessionMetricsModel = new SessionMetricsModel();
+  runtime: SessionRuntimeModel = new SessionRuntimeModel();
 }
 
 export class RunProgressModel {
@@ -306,6 +333,18 @@ export class SessionMetricsModel {
   contextPercent: number = -1;
   contextUsedTokens: number = 0;
   contextWindow: number = 0;
+}
+
+export class SessionRuntimeModel {
+  available: boolean = false;
+  permissionId: string = '';
+  permissionLabel: string = '';
+  modelName: string = '';
+  modelEffort: string = '';
+  modelBadge: string = '';
+  craftAvailable: boolean = false;
+  craftBridgeEnabled: boolean = false;
+  craftMode: string = '';
 }
 
 export class DeliverableModel {
@@ -571,6 +610,31 @@ export function normalizeConversation(dto: ConversationDto): ConversationModel {
       metrics.contextWindow = toNumberValue(rawMetrics.contextWindow);
     }
     result.metrics = metrics;
+  }
+  if (dto.runtime) {
+    const runtime = new SessionRuntimeModel();
+    runtime.available = true;
+    const permission = dto.runtime.permission;
+    if (permission && typeof permission.id === 'string') {
+      runtime.permissionId = permission.id;
+      runtime.permissionLabel = typeof permission.label === 'string' && permission.label.length > 0
+        ? permission.label : permission.id;
+    }
+    const model = dto.runtime.model;
+    if (model && typeof model.name === 'string' && model.name.length > 0) {
+      runtime.modelName = model.name;
+      runtime.modelEffort = typeof model.effort === 'string' ? model.effort : '';
+      runtime.modelBadge = typeof model.badge === 'string' ? model.badge : '';
+    }
+    const craft = dto.runtime.craft;
+    if (craft && craft.available === true) {
+      runtime.craftAvailable = true;
+      runtime.craftBridgeEnabled = craft.bridgeEnabled === true;
+      runtime.craftMode = craft.mode === 'deep' ? 'deep' : 'clean';
+    }
+    if (runtime.permissionLabel.length > 0 || runtime.modelName.length > 0 || runtime.craftAvailable) {
+      result.runtime = runtime;
+    }
   }
   if (Array.isArray(dto.messages)) {
     for (const raw of dto.messages) {

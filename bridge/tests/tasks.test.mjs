@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import {
@@ -9,7 +11,9 @@ import {
   extractPresentedCandidates,
   extractTurnTodoHistory,
   sessionMetricsFromProjections,
+  runtimeFromEvents,
 } from '../src/dsh-tasks.js'
+import { readCraftStatus } from '../src/craft-status.js'
 
 test('task source reads live and persisted todos while omitting host paths', async () => {
   const live = { id: 'live-1' }
@@ -441,4 +445,35 @@ test('session metrics mirror DSH whole-log counts, decode TPS, token total, cach
   assert.equal(sessionMetricsFromProjections({
     tokenUsage: { uncachedInputTokens: 5, cacheReadTokens: 995, cacheWriteTokens: 0, outputTokens: 10 },
   }).cacheHitText, '99.5')
+})
+
+test('runtime strip projects permission, model revision and reasoning effort from durable/live state', () => {
+  const events = [
+    { type: 'permission/preset', data: { preset: 'read-only' } },
+    { type: 'request/header', data: { header: { config: { provider: 'deepseek-account', model: 'deepseek-flash', reasoningEffort: 'high' } } } },
+    { type: 'permission/preset', data: { preset: 'danger-full-access' } },
+  ]
+  assert.deepEqual(runtimeFromEvents(events, { craft: { available: true, bridgeEnabled: true, mode: 'clean' } }), {
+    permission: { id: 'danger-full-access', label: '完全权限' },
+    model: { id: 'deepseek-flash', provider: 'deepseek-account', name: 'DeepSeek-V4.1-Flash', effort: 'High', badge: '1214' },
+    craft: { available: true, bridgeEnabled: true, mode: 'clean' },
+  })
+  assert.equal(runtimeFromEvents(events, { permission: { id: 'read-only', label: '只读（自定义）' } }).permission.label, '只读（自定义）')
+  assert.equal(runtimeFromEvents([], { permission: { id: 'workspace-write' } }).permission.label, '工作区可写')
+  assert.equal(runtimeFromEvents([]), null)
+})
+
+test('Craft status defaults to bridge-on clean mode, respects both switches, and hides when plugin state is absent', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-craft-state-'))
+  try {
+    assert.equal(readCraftStatus({ dshHome: home }), null)
+    const root = path.join(home, 'plugins-data', 'craft-anything')
+    fs.mkdirSync(root, { recursive: true })
+    assert.deepEqual(readCraftStatus({ dshHome: home }), { available: true, bridgeEnabled: true, mode: 'clean' })
+    fs.writeFileSync(path.join(root, 'mode.json'), JSON.stringify({ mode: 'deep' }))
+    fs.writeFileSync(path.join(root, 'bridge.json'), JSON.stringify({ enabled: false }))
+    assert.deepEqual(readCraftStatus({ dshHome: home }), { available: true, bridgeEnabled: false, mode: 'deep' })
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true })
+  }
 })

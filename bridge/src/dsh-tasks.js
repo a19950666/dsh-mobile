@@ -6,18 +6,48 @@ import {
   conversationProgressFromEvents,
   sessionMetricsFromProjections,
 } from './domain/conversation-presenter.js'
+import { runtimeFromEvents } from './domain/runtime-presenter.js'
+import { readCraftStatus } from './craft-status.js'
 
 export {
   conversationMessagesFromEvents,
   conversationProgressFromEvents,
   sessionMetricsFromProjections,
 } from './domain/conversation-presenter.js'
+export { runtimeFromEvents } from './domain/runtime-presenter.js'
 
 const COLD_HISTORY_PAGE_MESSAGES = 160
 const COLD_HISTORY_MAX_PAGES = 3
 const COLD_DELIVERABLE_PAGE_MESSAGES = 240
 const COLD_DELIVERABLE_MAX_PAGES = 6
 const MAX_DELIVERABLES = 50
+
+/** Effective permission preset of a live session, resolved through DSH's catalog when available. */
+function livePermission(ctx, session) {
+  try {
+    const service = typeof ctx.get === 'function' ? ctx.get('permissionPresets') : ctx.permissionPresets
+    if (typeof service?.current !== 'function') return null
+    const id = service.current(session)
+    if (typeof id !== 'string' || id.length === 0) return null
+    let label = ''
+    try {
+      const option = service.optionOf?.(id)
+      // The live catalog's display property has varied between builds; ignore a
+      // raw id echo so the shared pure presenter can localize known presets.
+      for (const candidate of [option?.label, option?.name, option?.title]) {
+        if (typeof candidate === 'string' && candidate.length > 0 && candidate !== id) {
+          label = candidate
+          break
+        }
+      }
+    } catch {
+      label = ''
+    }
+    return { id: truncateText(id, 40), label: truncateText(label, 40) }
+  } catch {
+    return null
+  }
+}
 
 /**
  * Read-only adapter from DSH's live + persisted sessions to the mobile task
@@ -307,6 +337,7 @@ export function createDshTaskSource(ctx, { maxSessions = 24, maxHistoryTurns = 8
           running,
           progress: conversationProgressFromEvents(events, running),
           metrics,
+          runtime: runtimeFromEvents(events, { permission: livePermission(ctx, liveSession), craft: readCraftStatus() }),
         }
       }
       /** @type {any} */
@@ -336,6 +367,7 @@ export function createDshTaskSource(ctx, { maxSessions = 24, maxHistoryTurns = 8
         running,
         progress: conversationProgressFromEvents(events, running),
         metrics,
+        runtime: runtimeFromEvents(events, { craft: readCraftStatus() }),
       }
     },
 
@@ -434,7 +466,7 @@ export function createDshTaskSource(ctx, { maxSessions = 24, maxHistoryTurns = 8
         const state = await account.getState()
         if (state?.status !== 'credential-stored') return { status: 'signed_out', wallets: [] }
         const result = await account.getBalance({
-          version: '1.12.1',
+          version: '1.13.0',
           locale: 'zh-CN',
           timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60,
         })

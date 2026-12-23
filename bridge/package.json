@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-mobile-bridge",
-  "version": "1.12.1",
+  "version": "1.13.0",
   "private": true,
   "description": "Private mobile companion bridge for DeepSeek Harness workspaces and one-shot approvals.",
   "type": "module",
