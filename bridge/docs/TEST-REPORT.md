@@ -6,12 +6,12 @@
 
 | 项目 | 值 |
 |---|---|
-| 应用版本 | `1.15.0` / versionCode `1150000` |
+| 应用版本 | `1.15.1` / versionCode `1150100` |
 | 桥接版本 | `1.15.0`，协议 `v1` |
 | HarmonyOS 模式 | release / 未签名 |
-| 最终 HAP | `releases/DSH-Suixing-1.15.0-harmony-release-unsigned.hap` |
-| HAP 大小 | 537,597 字节 |
-| SHA-256 | `a9a0ac0753341bc81605980a7954d4d6fa91b54193e2ecd8d123d4cb4a12bf52` |
+| 最终 HAP | `releases/DSH-Suixing-1.15.1-harmony-release-unsigned.hap` |
+| HAP 大小 | 540,469 字节 |
+| SHA-256 | `bd3ea11eaa40f5a01b9b656feb5369a3cbe60ef6d253097a9973bf35173cee1c` |
 | 权限 | INTERNET、MICROPHONE |
 
 `/health` 正常响应包含：
@@ -55,6 +55,7 @@
 ## 4. 验证边界
 
 - 真机上的最终签名与厂商系统差异需由设备方的签名包验证；本仓库的 release HAP 未签名。
+- 1.15.1 手机端下载修复：模拟器安装1.15.0 release复现真机56.2MB APK同一报错；桥接真实HTTP下载200、58,919,683字节成功，确认问题是HarmonyOS普通缓冲`request()`的响应体上限（SDK文档：API23前5MB、API23起50MB）。1.15.1改用`requestInStream`+`dataReceive`逐块写私有缓存，系统保存界面确认后按1MiB缓冲区read/write复制到目标URI，校验字节数并finally删除缓存。模拟器debug实测成功进入“将文件保存至 Download”，确认后按钮显示“已保存”，文件管理器列出`app-app-universal-debug.apk`为58919683字节，与源一致，无`.part`残留；最终release构建成功。
 - 1.15.0 文件传输无固定上限：`readAllBytes`以1MiB范围读取起，遇到DSH单范围too-large自动减半直到最小64KiB，循环按实际字节推进到EOF；手机下载readTimeout=0。新增单测用33MiB+123字节模拟验证34个范围块完整重组。真实DSH任务文件`app-app-universal-debug.apk`（58,919,683字节，旧逻辑会报32MB上限）经桥接HTTP实际下载：HTTP200、收到58,919,683字节、耗时0.52秒、ZIP魔数正确。安全核验未放宽。
 - 1.14.1 修复“改完仍显示旧模型”：真实手机审计显示多次 runtime_model_changed 已成功，但持久化日志先出现多条 `model/selection`，最新为 `deepseek-official/deepseek-flash/high`，其后没有新的请求头；旧逻辑只读上一次 `request/header` 仍为之前实际调用的模型，故回显错误。新增模型选择事件优先读取与回归断言；真实手机任务回读 `provider=deepseek-official,id=deepseek-flash,name=DeepSeek-V4.1-Flash,effort=High,effortId=high,badge=1214`、Craft `mode=deep`。真实手机任务的当前权限幂等提交也成功。模型选项由32条去重后按所选提供商排首位，首个为 DeepSeek-V4.1-Flash。App 1.14.0 的轮询/快照直接获得修复，无需重新安装。
 - 1.14.0 可交互运行时状态条：权限/模型通过DSH原生服务、Craft通过其本机Bearer接口。真实桥接验证：选项接口返回4个权限预设及去重后的模型目录；幂等提交当前权限与 deepseek-account/deepseek-flash/high 成功；Craft桥真实关→开、净室→深度→净室均成功并恢复原状态。最终release模拟器真实点击：权限打开运行时设置面板；MCP桥“关闭”后手机立即显示已关闭，再点“开启”恢复；点击当前模型卡片后桥接审计记录 runtime_model_changed 且面板关闭、状态条保持 High。新增39/39测试通过，release版本1140000。

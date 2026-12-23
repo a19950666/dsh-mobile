@@ -1,5 +1,6 @@
 import { http } from '@kit.NetworkKit';
 import { util } from '@kit.ArkTS';
+import { fileIo } from '@kit.CoreFileKit';
 import {
   AccountBalanceDto,
   BalanceAlertDto,
@@ -154,7 +155,7 @@ export class ApiClient {
       code: code,
       deviceName: deviceName,
       platform: 'HarmonyOS NEXT',
-      appVersion: '1.15.0'
+      appVersion: '1.15.1'
     };
     const raw = await this.requestText(http.RequestMethod.POST, '/v1/pair', '', JSON.stringify(payload));
     this.throwIfError(raw);
@@ -416,6 +417,85 @@ export class ApiClient {
       throw new ApiException(502, 'bad_download', '电脑端没有返回可保存的文件内容。');
     }
     return response.result;
+  }
+
+  /**
+   * Stream a deliverable straight to a cache file. Regular buffered HTTP
+   * responses are capped by HarmonyOS (5/50MB depending on API), so large
+   * transfers must use requestInStream and never hold the whole file in RAM.
+   */
+  async downloadDeliverableToFile(token: string, sessionId: string, seq: number, index: number,
+    source: string, filePath: string): Promise<number> {
+    const safeSource = source === 'changed' ? 'changed' : 'presented';
+    const path = '/v1/sessions/' + encodeURIComponent(sessionId) + '/files/' + safeSource + '/' +
+      seq.toString() + '/' + index.toString();
+    const headers: Record<string, string> = {};
+    headers['Accept'] = 'application/octet-stream';
+    headers['Cache-Control'] = 'no-store';
+    headers['Authorization'] = 'Bearer ' + token;
+    const options: http.HttpRequestOptions = {
+      method: http.RequestMethod.GET,
+      header: headers,
+      connectTimeout: 8000,
+      readTimeout: 0,
+      usingCache: false
+    };
+    const file = fileIo.openSync(filePath,
+      fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
+    const fd = file.fd;
+    let written = 0;
+    let writeFailure = '';
+    const onData = (data: ArrayBuffer): void => {
+      if (writeFailure.length > 0) return;
+      try {
+        let offset = 0;
+        while (offset < data.byteLength) {
+          const count = fileIo.writeSync(fd, offset === 0 ? data : data.slice(offset));
+          if (count <= 0) {
+            writeFailure = '手机存储写入失败，空间可能不足。';
+            return;
+          }
+          offset += count;
+          written += count;
+        }
+      } catch (error) {
+        writeFailure = '手机存储写入失败，请检查可用空间。';
+      }
+    };
+    const request = http.createHttp();
+    let status = 0;
+    let requestFailure = false;
+    try {
+      request.on('dataReceive', onData);
+      status = await request.requestInStream(this.baseUrl + path, options);
+    } catch (error) {
+      requestFailure = true;
+    } finally {
+      request.off('dataReceive', onData);
+      fileIo.closeSync(fd);
+      request.destroy();
+    }
+    if (requestFailure) {
+      throw new ApiException(0, 'network_error', '无法下载成果文件，请检查 HTTPS 映射、网络与服务器地址。');
+    }
+    if (status < 200 || status >= 300) {
+      let code = 'deliverable_read_failed';
+      let message = status === 401 ? '手机凭据已失效，请重新配对。'
+        : (status === 404 ? '成果文件已不存在，请刷新列表后重试。' : '电脑端暂时无法读取这个成果文件。');
+      if (status !== 401) {
+        try {
+          const raw = fileIo.readTextSync(filePath, { encoding: 'utf-8' });
+          const parsed = JSON.parse(raw) as ApiErrorShape;
+          if (typeof parsed.code === 'string') code = parsed.code;
+          if (typeof parsed.message === 'string' && parsed.message.length > 0) message = parsed.message;
+        } catch (error) {
+          // Keep the status-derived fallback message.
+        }
+      }
+      throw new ApiException(status, code, message);
+    }
+    if (writeFailure.length > 0) throw new ApiException(507, 'download_write_failed', writeFailure);
+    return written;
   }
 
   async createTask(token: string, workspaceId: string, text: string, clientRequestId: string): Promise<CreateTaskDto> {

@@ -2,7 +2,7 @@
 
 **Bring DeepSeek Harness to a HarmonyOS NEXT phone.** A lightweight host bridge runs on the desktop and a native ArkTS / ArkUI client runs on the phone. After pairing you can follow tasks, receive permission requests and decide them from the phone, continue conversations, save presented artifacts, and receive local notifications for task completion or low account balance.
 
-Current version: App **1.15.0** / bridge **1.15.0** (bridge protocol `v1`).
+Current version: App **1.15.1** / bridge **1.15.0** (bridge protocol `v1`).
 
 > Privacy: this repository contains only generic source and deployment templates. It does not contain real server addresses, owned domain names, router/LAN identifiers, administrative keys, device tokens, or real conversation screenshots. Hostnames in examples are placeholders; numeric loopback and reserved test addresses remain only where the software's local transport or tests require them.
 
@@ -16,6 +16,7 @@ Current version: App **1.15.0** / bridge **1.15.0** (bridge protocol `v1`).
 - **Local notifications**: completion/failure/attention and approval requests; tapping forces a fresh snapshot and opens the latest entry.
 - **Low-balance alert**: periodic check of the real wallet balance, configurable threshold, severity cooldown, and withdrawal after recovery or disabling. Only balance/threshold/state/time are stored.
 - **Session metrics strip**: DSH-compatible turns/steps, decode `tok/s`, cumulative tokens, cache-hit rate and context occupancy.
+- **1.15.1 large-download fix on the phone**: the bridge cap was gone, but the app still used HarmonyOS buffered `request()`, whose single-response limit is 5MB/50MB depending on API level. A 56.2MB APK therefore failed immediately. 1.15.1 uses `requestInStream`: chunks go straight to private cache, then the system save picker opens, and the cached file is copied in 1MiB blocks to the chosen destination with byte-count verification and cache cleanup. The file is never held in memory and does not hit the buffered response cap. The saved emulator file measured 58,919,683 bytes.
 - **1.15.0 file transfers have no fixed total-size cap**: deliverable/changed-file downloads no longer use one whole-file read with DSH’s 32MB default cap. The bridge reads DSH ranges (starting at 1MiB and shrinking the transport range if DSH reports a per-range cap) until EOF. Phone download read timeout is 0 while connection timeout remains; exact bytes written are still checked. Token auth, path verification, regular-file checks, host-path hiding and no arbitrary file access remain. Prompt/image limits are provider/protocol constraints separate from file downloads.
 - **1.14.1 bridge hotfix (no phone reinstall needed)**: DSH persists a model choice as a `model/selection` event while the last `request/header` still describes the previous actual request. Reading only the header made a chosen model appear to revert. The bridge now prefers the latest selection, so the next snapshot/poll immediately reflects the chosen model name, revision badge and effort. The model menu prefers the selected provider and removes duplicates. Permission/Craft write APIs are unchanged. The real phone task now reads back the selected `DeepSeek-V4.1-Flash High` and `Deep mode`.
 - **1.14.0 interactive runtime status strip**: every control can now be changed from the phone. Tap Permission to choose a preset; tap Bridge on/off to toggle the Craft MCP bridge; tap Clean/Deep mode to switch and wait for the plugin to drain; tap the model or revision badge to choose a model and an Off/Low/High/Max effort. Device-authenticated requests reach DSH `permissionPresets`, `sessionController.selectModel` and the Craft plugin’s own local authenticated API, then audit and refresh. Failures show a reason and leave state unchanged.
@@ -121,9 +122,9 @@ npm run check:architecture
 - Version: **1.15.0**
 - HarmonyOS `versionCode`: **1120100**
 - Bridge protocol: **v1**
-- Release HAP: `releases/DSH-Suixing-1.15.0-harmony-release-unsigned.hap`
-- Size: **537,597 bytes**
-- SHA-256: `a9a0ac0753341bc81605980a7954d4d6fa91b54193e2ecd8d123d4cb4a12bf52`
+- Release HAP: `releases/DSH-Suixing-1.15.1-harmony-release-unsigned.hap`
+- Size: **540,469 bytes**
+- SHA-256: `bd3ea11eaa40f5a01b9b656feb5369a3cbe60ef6d253097a9973bf35173cee1c`
 
 Before publishing this sanitized snapshot we removed real network addresses, owned domains, host/router identifiers, historical deployment logs and screenshots. Git history was rewritten so earlier commits are no longer part of the repository.
 

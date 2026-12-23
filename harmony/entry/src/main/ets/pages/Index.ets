@@ -1366,12 +1366,15 @@ struct Index {
     }
     const taskId = this.detailTaskId;
     this.downloadingDeliverableId = item.id;
+    let cachePath = '';
     try {
-      const data: ArrayBuffer = await this.api.downloadDeliverable(this.token, taskId, item.seq, item.index, item.source);
-      if (this.detailTaskId !== taskId) {
-        return;
-      }
       const context = getContext(this) as common.UIAbilityContext;
+      cachePath = context.cacheDir + '/dsh-download-' + Date.now().toString() + '-' + item.index.toString() + '.part';
+      // Stream to disk first: HarmonyOS buffered HttpResponse is capped at
+      // 5MB/50MB depending on API level and cannot carry large deliverables.
+      const expectedBytes = await this.api.downloadDeliverableToFile(
+        this.token, taskId, item.seq, item.index, item.source, cachePath);
+      if (this.detailTaskId !== taskId) return;
       const saveOptions = new picker.DocumentSaveOptions();
       saveOptions.newFileNames = [item.name];
       const documentPicker = new picker.DocumentViewPicker(context);
@@ -1390,15 +1393,28 @@ struct Index {
         this.showToast('已取消保存');
         return;
       }
-      const file = fileIo.openSync(uris[0],
+      const sourceFile = fileIo.openSync(cachePath, fileIo.OpenMode.READ_ONLY);
+      const targetFile = fileIo.openSync(uris[0],
         fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
+      let copied = 0;
       try {
-        const written = fileIo.writeSync(file.fd, data);
-        if (written !== data.byteLength) {
-          throw new Error('文件没有完整写入');
+        const buffer = new ArrayBuffer(1024 * 1024);
+        while (true) {
+          const count = fileIo.readSync(sourceFile.fd, buffer);
+          if (count <= 0) break;
+          let offset = 0;
+          while (offset < count) {
+            const part = offset === 0 && count === buffer.byteLength ? buffer : buffer.slice(offset, count);
+            const written = fileIo.writeSync(targetFile.fd, part);
+            if (written <= 0) throw new Error('文件没有完整写入');
+            offset += written;
+            copied += written;
+          }
         }
+        if (copied !== expectedBytes) throw new Error('文件没有完整写入');
       } finally {
-        fileIo.closeSync(file);
+        fileIo.closeSync(sourceFile);
+        fileIo.closeSync(targetFile);
       }
       const saved: string[] = [];
       for (const savedId of this.savedDeliverableIds) {
@@ -1408,7 +1424,7 @@ struct Index {
         saved.push(item.id);
       }
       this.savedDeliverableIds = saved;
-      this.showToast('已保存到手机：' + item.name);
+      this.showToast('已保存到手机：' + item.name + '（' + formatFileSize(copied) + '）');
     } catch (error) {
       const failure = error as Error;
       if (failure instanceof ApiException && failure.status === 401) {
@@ -1417,6 +1433,13 @@ struct Index {
         this.showToast(this.deliverableFailureMessage(failure));
       }
     } finally {
+      if (cachePath.length > 0) {
+        try {
+          if (fileIo.accessSync(cachePath)) fileIo.unlinkSync(cachePath);
+        } catch (error) {
+          // Best-effort cleanup of the private cache copy.
+        }
+      }
       this.downloadingDeliverableId = '';
     }
   }
@@ -4291,7 +4314,7 @@ struct Index {
               this.confirmForget();
             })
 
-          Text('DSH 随行 1.15.0 · 协议版本 1')
+          Text('DSH 随行 1.15.1 · 协议版本 1')
             .fontSize(12)
             .fontColor('#93A0B5')
             .textAlign(TextAlign.Center)
