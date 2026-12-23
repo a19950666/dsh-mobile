@@ -2,7 +2,7 @@
 
 **Bring DeepSeek Harness to a HarmonyOS NEXT phone.** A lightweight host bridge runs on the desktop and a native ArkTS / ArkUI client runs on the phone. After pairing you can follow tasks, receive permission requests and decide them from the phone, continue conversations, save presented artifacts, and receive local notifications for task completion or low account balance.
 
-Current version: App **1.14.0** / bridge **1.14.1** (bridge protocol `v1`).
+Current version: App **1.15.0** / bridge **1.15.0** (bridge protocol `v1`).
 
 > Privacy: this repository contains only generic source and deployment templates. It does not contain real server addresses, owned domain names, router/LAN identifiers, administrative keys, device tokens, or real conversation screenshots. Hostnames in examples are placeholders; numeric loopback and reserved test addresses remain only where the software's local transport or tests require them.
 
@@ -16,6 +16,7 @@ Current version: App **1.14.0** / bridge **1.14.1** (bridge protocol `v1`).
 - **Local notifications**: completion/failure/attention and approval requests; tapping forces a fresh snapshot and opens the latest entry.
 - **Low-balance alert**: periodic check of the real wallet balance, configurable threshold, severity cooldown, and withdrawal after recovery or disabling. Only balance/threshold/state/time are stored.
 - **Session metrics strip**: DSH-compatible turns/steps, decode `tok/s`, cumulative tokens, cache-hit rate and context occupancy.
+- **1.15.0 file transfers have no fixed total-size cap**: deliverable/changed-file downloads no longer use one whole-file read with DSH’s 32MB default cap. The bridge reads DSH ranges (starting at 1MiB and shrinking the transport range if DSH reports a per-range cap) until EOF. Phone download read timeout is 0 while connection timeout remains; exact bytes written are still checked. Token auth, path verification, regular-file checks, host-path hiding and no arbitrary file access remain. Prompt/image limits are provider/protocol constraints separate from file downloads.
 - **1.14.1 bridge hotfix (no phone reinstall needed)**: DSH persists a model choice as a `model/selection` event while the last `request/header` still describes the previous actual request. Reading only the header made a chosen model appear to revert. The bridge now prefers the latest selection, so the next snapshot/poll immediately reflects the chosen model name, revision badge and effort. The model menu prefers the selected provider and removes duplicates. Permission/Craft write APIs are unchanged. The real phone task now reads back the selected `DeepSeek-V4.1-Flash High` and `Deep mode`.
 - **1.14.0 interactive runtime status strip**: every control can now be changed from the phone. Tap Permission to choose a preset; tap Bridge on/off to toggle the Craft MCP bridge; tap Clean/Deep mode to switch and wait for the plugin to drain; tap the model or revision badge to choose a model and an Off/Low/High/Max effort. Device-authenticated requests reach DSH `permissionPresets`, `sessionController.selectModel` and the Craft plugin’s own local authenticated API, then audit and refresh. Failures show a reason and leave state unchanged.
 - **1.13.0 runtime status strip**: above the metrics, matching the desktop composer toolbar — effective permission preset, Craft plugin MCP bridge on/off and clean/deep mode, model revision badge (for example 1214), display name and reasoning effort (for example DeepSeek-V4.1-Flash High). Read-only aggregation from session state and the optional plugin’s local state files; no plugin-management action is performed.
@@ -63,7 +64,7 @@ cd bridge
 .\bin\dsh-mobile-admin.cmd status
 ```
 
-A healthy bridge reports `version: 1.14.1`, protocol `1`, service `dsh-mobile-bridge`.
+A healthy bridge reports `version: 1.15.0`, protocol `1`, service `dsh-mobile-bridge`.
 
 ### Configuration
 
@@ -111,18 +112,18 @@ npm test
 npm run check:architecture
 ```
 
-- **Bridge behavior tests**: 38 passing; protocol, approval queue, balance alerts, session/todo projection, conversation/progress/metrics, file/download boundaries, HTTP auth and SSE.
+- **Bridge behavior tests**: 39 passing; protocol, approval queue, balance alerts, session/todo projection, conversation/progress/metrics, file/download boundaries, HTTP auth and SSE.
 - **Architecture guard**: enforces inward static imports, infrastructure-free domain code and acyclic local dependencies. Current result: 23 source modules, 30 local edges, zero violations and zero cycles.
 - Harmony builds require DevEco Studio / hvigor and its SDK; they are outside the Node bridge test suite.
 
 ## Version and artifact
 
-- Version: **1.14.0**
+- Version: **1.15.0**
 - HarmonyOS `versionCode`: **1120100**
 - Bridge protocol: **v1**
-- Release HAP: `releases/DSH-Suixing-1.14.0-harmony-release-unsigned.hap`
-- Size: **537,681 bytes**
-- SHA-256: `35dc957a1302ec1b4cd3f1829e3bcd3d7f213f939bfbf7c2c131bf6b805b1eaa`
+- Release HAP: `releases/DSH-Suixing-1.15.0-harmony-release-unsigned.hap`
+- Size: **537,597 bytes**
+- SHA-256: `a9a0ac0753341bc81605980a7954d4d6fa91b54193e2ecd8d123d4cb4a12bf52`
 
 Before publishing this sanitized snapshot we removed real network addresses, owned domains, host/router identifiers, historical deployment logs and screenshots. Git history was rewritten so earlier commits are no longer part of the repository.
 

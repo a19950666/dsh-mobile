@@ -154,7 +154,7 @@ export class ApiClient {
       code: code,
       deviceName: deviceName,
       platform: 'HarmonyOS NEXT',
-      appVersion: '1.14.0'
+      appVersion: '1.15.0'
     };
     const raw = await this.requestText(http.RequestMethod.POST, '/v1/pair', '', JSON.stringify(payload));
     this.throwIfError(raw);
@@ -366,7 +366,8 @@ export class ApiClient {
       method: http.RequestMethod.GET,
       header: headers,
       connectTimeout: 8000,
-      readTimeout: 60000,
+      // A transfer has no total-size or fixed-duration cap; the connection still has its own timeout.
+      readTimeout: 0,
       usingCache: false,
       expectDataType: http.HttpDataType.ARRAY_BUFFER
     };
@@ -404,8 +405,6 @@ export class ApiClient {
         message = '手机凭据已失效，请重新配对。';
       } else if (status === 404) {
         message = '成果文件已不存在，请刷新列表后重试。';
-      } else if (status === 413) {
-        message = '这个文件超过电脑端 32 MB 的单文件下载上限。';
       } else if (status === 504) {
         message = '电脑端读取文件超时，请稍后重试。';
       } else if (status >= 500 && status !== 502) {

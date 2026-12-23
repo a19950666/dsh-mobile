@@ -932,7 +932,7 @@ function deliverableFailure(error) {
     return new HttpFailure(404, 'session_not_found', 'This task session is no longer available on the desktop.')
   }
   if (code === 'workspace-file/too-large' || code === 'FS_TOO_LARGE') {
-    return new HttpFailure(413, 'deliverable_too_large', 'This deliverable exceeds the desktop single-file download limit (32 MB by default).')
+    return new HttpFailure(502, 'deliverable_read_failed', 'The desktop could not return the requested file range. Refresh and retry the download.')
   }
   if (code === 'deliverable_not_found' || code.startsWith('workspace-file/')
     || code === 'ENOENT' || code === 'ENOTDIR' || code === 'FS_NOT_FOUND') {

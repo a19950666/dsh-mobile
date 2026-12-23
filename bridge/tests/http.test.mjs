@@ -301,8 +301,8 @@ test('paired phone lists presented deliverables and downloads bytes as an attach
     throw error
   }
   const tooLarge = await json(await fetch(`${stack.base}/v1/sessions/session-1/deliverables/10/0`, { headers: auth }))
-  assert.equal(tooLarge.status, 413)
-  assert.equal(tooLarge.body.error, 'deliverable_too_large')
+  assert.equal(tooLarge.status, 502)
+  assert.equal(tooLarge.body.error, 'deliverable_read_failed')
 })
 
 test('paired phone can create a new task with a first prompt and stop a running task', async t => {

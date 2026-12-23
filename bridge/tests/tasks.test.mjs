@@ -344,6 +344,38 @@ test('deliverables list hides host paths and download re-verifies the presented 
   assert.equal(reads, 1, 'a replaced or symlinked path is refused before reading')
 })
 
+test('file downloads walk bounded DSH ranges without any total-size cap', async () => {
+  const report = path.resolve('demo', '大文件.bin')
+  const total = 33 * 1024 * 1024 + 123
+  const events = [{ type: 'deliverables/presented', seq: 40, time: 400, data: { turn: 4, files: [{ path: report, description: '大于旧32MB限制' }] } }]
+  const seen = []
+  const source = createDshTaskSource({
+    sessions: { get: () => ({ id: 'large-file', snapshotEvents: () => events }) },
+    workspaceFiles: {
+      async scopeOf() { return { sessionId: 'large-file', workspaceRoot: path.resolve('demo') } },
+      async stat(_scope, requested) { return { absolutePath: requested, version: 'v1', bytes: total } },
+      async readBytes(_scope, requested, options) {
+        assert.equal(requested, report)
+        const { offset, length } = options.range
+        seen.push([offset, length])
+        if (offset >= total) return { data: new Uint8Array(), bytes: total, offset, eof: true }
+        const end = Math.min(total, offset + length)
+        const data = new Uint8Array(end - offset)
+        data.fill((offset / length) & 0xff)
+        return { data, bytes: total, offset, eof: end === total }
+      },
+    },
+  })
+  const result = await source.readDeliverable('large-file', 40, 0)
+  assert.equal(result.ok, true)
+  assert.equal(result.data.byteLength, total)
+  assert.equal(result.data[0], 0)
+  assert.equal(result.data[33 * 1024 * 1024 + 122], 33)
+  assert.equal(seen.length, 34)
+  assert.deepEqual(seen[0], [0, 1024 * 1024])
+  assert.deepEqual(seen.at(-1), [33 * 1024 * 1024, 1024 * 1024])
+})
+
 test('last turn outcome exposes only a bounded status kind and timestamp', () => {
   assert.equal(extractLastTurnOutcome([]), null)
   assert.deepEqual(extractLastTurnOutcome([

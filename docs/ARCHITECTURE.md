@@ -104,7 +104,7 @@ npm run check:architecture
 # 或：node ..\tools\check-architecture.mjs --json
 ```
 
-当前结果：**PASS**（23 个源码模块、30 条本地依赖、0 违规、0 循环）。架构检查不替代运行时测试；另有 `npm test` 的 38 项行为测试与 Harmony 构建/模拟器回归。
+当前结果：**PASS**（23 个源码模块、30 条本地依赖、0 违规、0 循环）。架构检查不替代运行时测试；另有 `npm test` 的 39 项行为测试与 Harmony 构建/模拟器回归。
 
 ## 5. 兼容性与后续边界
 
@@ -112,4 +112,4 @@ npm run check:architecture
 - `Models.ets` 仍是共享契约的聚合入口，适合作为后续按领域拆分 DTO 的起点；当前为避免 ArkTS 再导出与 UI 导入回归，不在此轮强行拆成多文件。
 - `dsh-tasks.js` 的 DSH 适配和 `http-server.js` 的路由仍是较大的内聚文件；进一步可按 HTTP route group / DSH adapter（tasks、conversation、files、account）拆分，但需同步扩展 fixtures，收益低于本轮先隔离纯规则。
 - 第二轮死代码清理：`Index` 删除 `restartSync`、`completedTaskCount`、`taskMatchesFilter` 包装；删除未使用的 `CountsModel` 导入、`ApiErrorDto`、`tools/emulator-approve-driver.mjs` 与 `bridge/tests/live-phone-simulator.mjs`。公共协议/测试所需导出保留。
-- 下一步推荐：把 `Index` 的 TaskTab、ConversationView、Mine/Notification、NewTask/Preview 拆成独立 ArkUI 组件，状态和外设调用通过 props/回调注入，逐步把编排逻辑迁入无 ArkUI 依赖的控制器；每次拆分都以现有 38 项桥接测试 + 双构建 + 模拟器通知/对话回归为门槛。
+- 下一步推荐：把 `Index` 的 TaskTab、ConversationView、Mine/Notification、NewTask/Preview 拆成独立 ArkUI 组件，状态和外设调用通过 props/回调注入，逐步把编排逻辑迁入无 ArkUI 依赖的控制器；每次拆分都以现有 39 项桥接测试 + 双构建 + 模拟器通知/对话回归为门槛。

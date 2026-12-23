@@ -1254,9 +1254,6 @@ struct Index {
       if (error.code === 'deliverable_not_found' || error.status === 404) {
         return '成果文件已不存在，请刷新列表后重试。';
       }
-      if (error.code === 'deliverable_too_large' || error.status === 413) {
-        return '这个文件超过电脑端 32 MB 的单文件下载上限。';
-      }
       if (error.code === 'deliverables_unavailable') {
         return '电脑端文件服务暂不可用，请稍后重试。';
       }
@@ -4249,7 +4246,7 @@ struct Index {
               .width('100%')
             this.SecurityPoint('任务与历史自动同步', '配对成功后自动同步当前任务、历史任务清单、进度与运行状态；无需手动刷新。')
             this.SecurityPoint('继续任务对话', '打开任务时才读取完整对话文本；发送的消息会交给 DSH 继续推进这个任务，并按顺序自动保存到同一会话。')
-            this.SecurityPoint('成果文件下载', '只提供 DSH 在本任务中明确展示的成果文件；手机不保存电脑绝对路径，下载时重新核验并保存到系统选择器指定的手机位置，默认单文件上限 32 MB。')
+            this.SecurityPoint('成果文件下载', '只提供 DSH 在本任务中明确展示的成果文件或记录的改动文件；手机不保存电脑绝对路径，下载时重新核验并保存到系统选择器指定的手机位置。文件传输不设固定大小上限，超时按传输过程而非文件大小控制。')
             this.SecurityPoint('手机优先的权限确认', 'DSH 权限请求会先到这里。超时未处理时，请求自动回到电脑端提示；已在电脑端处理的请求不能再从手机允许。')
             this.SecurityPoint('每次只生效一次', '点击“允许一次”只授权当前这一条请求，不会记住长期权限，也不会改变 DSH 的权限预设。')
             this.SecurityPoint('公网传输边界', '本机由路由器 Lucky 提供 HTTPS 再转发到桥接；桥接要求已配对令牌，并只接受带可信代理头的非回环请求。')
@@ -4294,7 +4291,7 @@ struct Index {
               this.confirmForget();
             })
 
-          Text('DSH 随行 1.14.0 · 协议版本 1')
+          Text('DSH 随行 1.15.0 · 协议版本 1')
             .fontSize(12)
             .fontColor('#93A0B5')
             .textAlign(TextAlign.Center)

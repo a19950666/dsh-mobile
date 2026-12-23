@@ -22,6 +22,56 @@ const COLD_HISTORY_MAX_PAGES = 3
 const COLD_DELIVERABLE_PAGE_MESSAGES = 240
 const COLD_DELIVERABLE_MAX_PAGES = 6
 const MAX_DELIVERABLES = 50
+let fileReadChunkBytes = 1024 * 1024
+
+/**
+ * Read a verified regular file with bounded DSH range requests. There is no
+ * total-file cap: every chunk advances by its actual byte count until EOF.
+ */
+async function readAllBytes(workspaceFiles, scope, absolutePath) {
+  const chunks = []
+  let offset = 0
+  let total = 0
+  let expected = null
+  for (;;) {
+    let result
+    for (;;) {
+      try {
+        result = await workspaceFiles.readBytes(
+          scope, absolutePath, { range: { offset, length: fileReadChunkBytes } }, AbortSignal.timeout(60_000))
+        break
+      } catch (error) {
+        // DSH versions cap one range request differently. Shrink only the
+        // transport chunk; the total file has no cap.
+        if ((error?.code === 'workspace-file/too-large' || error?.code === 'FS_TOO_LARGE')
+          && fileReadChunkBytes > 64 * 1024) {
+          fileReadChunkBytes = Math.floor(fileReadChunkBytes / 2)
+          continue
+        }
+        throw error
+      }
+    }
+    if (!(result?.data instanceof Uint8Array)) {
+      throw Object.assign(new Error('DSH returned invalid file data.'), { code: 'deliverables_unavailable' })
+    }
+    if (Number.isSafeInteger(result.bytes) && result.bytes >= 0) expected = result.bytes
+    if (result.data.byteLength === 0) {
+      if (result.eof === true || (expected !== null && offset >= expected)) break
+      throw Object.assign(new Error('DSH returned an incomplete file range.'), { code: 'deliverables_unavailable' })
+    }
+    chunks.push(result.data)
+    total += result.data.byteLength
+    offset += result.data.byteLength
+    if (result.eof === true || (expected !== null && offset >= expected)) break
+  }
+  const data = new Uint8Array(total)
+  let position = 0
+  for (const chunk of chunks) {
+    data.set(chunk, position)
+    position += chunk.byteLength
+  }
+  return data
+}
 
 /** Effective permission preset of a live session, resolved through DSH's catalog when available. */
 function livePermission(ctx, session) {
@@ -571,7 +621,7 @@ export function createDshTaskSource(ctx, { maxSessions = 24, maxHistoryTurns = 8
         const state = await account.getState()
         if (state?.status !== 'credential-stored') return { status: 'signed_out', wallets: [] }
         const result = await account.getBalance({
-          version: '1.14.1',
+          version: '1.15.0',
           locale: 'zh-CN',
           timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60,
         })
@@ -658,15 +708,12 @@ export function createDshTaskSource(ctx, { maxSessions = 24, maxHistoryTurns = 8
       if (typeof info?.absolutePath !== 'string' || pathKey(info.absolutePath) !== pathKey(file.path)) {
         return { ok: false, code: 'deliverable_not_found' }
       }
-      const result = await workspaceFiles.readBytes(scope, info.absolutePath, {}, AbortSignal.timeout(30_000))
-      if (!(result?.data instanceof Uint8Array)) {
-        return { ok: false, code: 'deliverables_unavailable' }
-      }
+      const data = await readAllBytes(workspaceFiles, scope, info.absolutePath)
       return {
         ok: true,
         name: basename(file.path),
         description: truncateText(typeof file.description === 'string' ? file.description : '', 300),
-        data: result.data,
+        data,
       }
     },
 
@@ -820,9 +867,8 @@ export function createDshTaskSource(ctx, { maxSessions = 24, maxHistoryTurns = 8
       if (typeof info?.absolutePath !== 'string' || pathKey(info.absolutePath) !== pathKey(absolute)) {
         return { ok: false, code: 'deliverable_not_found' }
       }
-      const result = await workspaceFiles.readBytes(scope, info.absolutePath, {}, AbortSignal.timeout(30_000))
-      if (!(result?.data instanceof Uint8Array)) return { ok: false, code: 'deliverables_unavailable' }
-      return { ok: true, name: basename(absolute), description: '本轮生成或修改的文件', data: result.data }
+      const data = await readAllBytes(workspaceFiles, scope, info.absolutePath)
+      return { ok: true, name: basename(absolute), description: '本轮生成或修改的文件', data }
     },
   }
 }

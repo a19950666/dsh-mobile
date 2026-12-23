@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "com.dsh.companion",
     "vendor": "local",
-    "versionCode": 1140000,
-    "versionName": "1.14.0",
+    "versionCode": 1150000,
+    "versionName": "1.15.0",
     "buildVersion": "1",
     "icon": "$media:layered_image",
     "label": "$string:app_name"
