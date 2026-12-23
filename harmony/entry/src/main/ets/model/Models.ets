@@ -101,6 +101,7 @@ export interface RuntimeModelDto {
   provider?: string;
   name?: string;
   effort?: string | null;
+  effortId?: string | null;
   badge?: string;
 }
 
@@ -108,6 +109,42 @@ export interface RuntimeCraftDto {
   available?: boolean;
   bridgeEnabled?: boolean;
   mode?: string;
+}
+
+export interface RuntimeOptionDto {
+  id?: string;
+  label?: string;
+}
+
+export interface RuntimeModelOptionDto {
+  provider?: string;
+  providerName?: string;
+  id?: string;
+  name?: string;
+  efforts?: RuntimeOptionDto[];
+  defaultEffort?: string;
+}
+
+export interface RuntimeControlsDto {
+  protocol?: number;
+  sessionId?: string;
+  permissionOptions?: RuntimeOptionDto[];
+  models?: RuntimeModelOptionDto[];
+  generatedAt?: number;
+}
+
+export interface RuntimeUpdateDto {
+  ok?: boolean;
+  sessionId?: string;
+  preset?: string;
+  selected?: RuntimeModelSelectionDto | null;
+  craft?: RuntimeCraftDto | null;
+}
+
+export interface RuntimeModelSelectionDto {
+  provider?: string;
+  model?: string;
+  reasoningEffort?: string;
 }
 
 export interface SendMessageDto {
@@ -340,7 +377,10 @@ export class SessionRuntimeModel {
   permissionId: string = '';
   permissionLabel: string = '';
   modelName: string = '';
+  modelId: string = '';
+  modelProvider: string = '';
   modelEffort: string = '';
+  modelEffortId: string = '';
   modelBadge: string = '';
   craftAvailable: boolean = false;
   craftBridgeEnabled: boolean = false;
@@ -623,7 +663,10 @@ export function normalizeConversation(dto: ConversationDto): ConversationModel {
     const model = dto.runtime.model;
     if (model && typeof model.name === 'string' && model.name.length > 0) {
       runtime.modelName = model.name;
+      runtime.modelId = typeof model.id === 'string' ? model.id : '';
+      runtime.modelProvider = typeof model.provider === 'string' ? model.provider : '';
       runtime.modelEffort = typeof model.effort === 'string' ? model.effort : '';
+      runtime.modelEffortId = typeof model.effortId === 'string' ? model.effortId : '';
       runtime.modelBadge = typeof model.badge === 'string' ? model.badge : '';
     }
     const craft = dto.runtime.craft;

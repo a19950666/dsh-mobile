@@ -402,6 +402,92 @@ export function createBridgeHttpServer({ bridge, store, config, logger }) {
       }
       return
     }
+    const runtimeOptionsMatch = /^\/v1\/sessions\/([^/]+)\/runtime\/options$/.exec(pathname)
+    if (runtimeOptionsMatch !== null) {
+      requireMethod(request, ['GET'])
+      const sessionId = decodePathPart(runtimeOptionsMatch[1])
+      if (!SESSION_ID.test(sessionId)) throw new HttpFailure(400, 'bad_request', 'Invalid session identifier.')
+      try {
+        const result = await bridge.getRuntimeControls(sessionId)
+        sendJson(response, 200, {
+          protocol: PROTOCOL_VERSION,
+          sessionId,
+          permissionOptions: Array.isArray(result?.permissionOptions) ? result.permissionOptions : [],
+          models: Array.isArray(result?.models) ? result.models : [],
+          generatedAt: Date.now(),
+        })
+      } catch (error) {
+        throw conversationFailure(error)
+      }
+      return
+    }
+
+    const permissionMatch = /^\/v1\/sessions\/([^/]+)\/runtime\/permission$/.exec(pathname)
+    if (permissionMatch !== null) {
+      requireMethod(request, ['POST'])
+      const sessionId = decodePathPart(permissionMatch[1])
+      if (!SESSION_ID.test(sessionId)) throw new HttpFailure(400, 'bad_request', 'Invalid session identifier.')
+      enforceMessageRateLimit(device)
+      const body = await readJson(request)
+      if (!isRecord(body) || typeof body.preset !== 'string' || body.preset.length === 0 || body.preset.length > 80) {
+        throw new HttpFailure(400, 'bad_request', 'preset must be a non-empty string of at most 80 characters.')
+      }
+      try {
+        const result = await bridge.setSessionPermission(sessionId, body.preset, device)
+        sendJson(response, 200, { ok: true, sessionId, preset: result?.preset ?? body.preset })
+      } catch (error) {
+        throw conversationFailure(error)
+      }
+      return
+    }
+
+    const modelMatch = /^\/v1\/sessions\/([^/]+)\/runtime\/model$/.exec(pathname)
+    if (modelMatch !== null) {
+      requireMethod(request, ['POST'])
+      const sessionId = decodePathPart(modelMatch[1])
+      if (!SESSION_ID.test(sessionId)) throw new HttpFailure(400, 'bad_request', 'Invalid session identifier.')
+      enforceMessageRateLimit(device)
+      const body = await readJson(request)
+      if (!isRecord(body) || typeof body.provider !== 'string' || body.provider.length === 0 || body.provider.length > 64
+        || typeof body.model !== 'string' || body.model.length === 0 || body.model.length > 120
+        || (body.reasoningEffort !== undefined && body.reasoningEffort !== null
+          && (typeof body.reasoningEffort !== 'string' || body.reasoningEffort.length > 32))) {
+        throw new HttpFailure(400, 'bad_request', 'provider/model are required; reasoningEffort is optional.')
+      }
+      try {
+        const result = await bridge.setSessionModel(sessionId, {
+          provider: body.provider,
+          model: body.model,
+          reasoningEffort: typeof body.reasoningEffort === 'string' ? body.reasoningEffort : undefined,
+        }, device)
+        sendJson(response, 200, { ok: true, sessionId, selected: result?.selected ?? null })
+      } catch (error) {
+        throw conversationFailure(error)
+      }
+      return
+    }
+
+    if (pathname === '/v1/craft/bridge' || pathname === '/v1/craft/mode') {
+      requireMethod(request, ['POST'])
+      enforceMessageRateLimit(device)
+      const body = await readJson(request)
+      try {
+        let result
+        if (pathname === '/v1/craft/bridge') {
+          if (!isRecord(body) || typeof body.enabled !== 'boolean') throw new HttpFailure(400, 'bad_request', 'enabled must be boolean.')
+          result = await bridge.setCraftBridge(body.enabled, device)
+        } else {
+          if (!isRecord(body) || (body.mode !== 'clean' && body.mode !== 'deep')) throw new HttpFailure(400, 'bad_request', 'mode must be clean or deep.')
+          result = await bridge.setCraftMode(body.mode, device)
+        }
+        sendJson(response, 200, { ok: true, craft: result?.status ?? null })
+      } catch (error) {
+        if (error instanceof HttpFailure) throw error
+        throw conversationFailure(error)
+      }
+      return
+    }
+
     const conversationMatch = /^\/v1\/sessions\/([^/]+)\/conversation$/.exec(pathname)
     if (conversationMatch !== null) {
       requireMethod(request, ['GET'])
@@ -819,6 +905,15 @@ function conversationFailure(error) {
   }
   if (code === 'session/agent-busy') {
     return new HttpFailure(409, 'agent_busy', detail || 'DSH could not accept this message at the moment.')
+  }
+  if (code === 'runtime_not_live') {
+    return new HttpFailure(409, 'runtime_not_live', detail || 'This task must be live on the desktop before changing its permission preset.')
+  }
+  if (code === 'runtime_unavailable' || code === 'craft_unavailable') {
+    return new HttpFailure(503, code, detail || 'This runtime control is unavailable on the desktop.')
+  }
+  if (code === 'craft_invalid_change') {
+    return new HttpFailure(400, code, detail || 'DSH rejected this runtime control value.')
   }
   if (code === 'ABORT_ERR' || error?.name === 'TimeoutError' || error?.name === 'AbortError') {
     return new HttpFailure(504, 'dsh_timeout', 'DSH did not respond in time. Check the desktop and try again.')

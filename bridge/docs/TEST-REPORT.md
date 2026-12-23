@@ -6,24 +6,24 @@
 
 | 项目 | 值 |
 |---|---|
-| 应用版本 | `1.13.0` / versionCode `1130000` |
-| 桥接版本 | `1.13.0`，协议 `v1` |
+| 应用版本 | `1.14.0` / versionCode `1140000` |
+| 桥接版本 | `1.14.0`，协议 `v1` |
 | HarmonyOS 模式 | release / 未签名 |
-| 最终 HAP | `releases/DSH-Suixing-1.13.0-harmony-release-unsigned.hap` |
-| HAP 大小 | 510,869 字节 |
-| SHA-256 | `aafaea3a4365e184d6c9703fff26de7e1c96a928521c4738c75d36bc98d4127b` |
+| 最终 HAP | `releases/DSH-Suixing-1.14.0-harmony-release-unsigned.hap` |
+| HAP 大小 | 537,681 字节 |
+| SHA-256 | `35dc957a1302ec1b4cd3f1829e3bcd3d7f213f939bfbf7c2c131bf6b805b1eaa` |
 | 权限 | INTERNET、MICROPHONE |
 
 `/health` 正常响应包含：
 
 ```json
-{"ok":true,"service":"dsh-mobile-bridge","protocol":1,"version":"1.13.0"}
+{"ok":true,"service":"dsh-mobile-bridge","protocol":1,"version":"1.14.0"}
 ```
 
 ## 2. 自动化验证
 
-- 桥接行为测试：**37/37 通过**（`npm test`）。
-- 架构适应度检查：**PASS**，22 个源码模块、28 条本地依赖、0 违规、0 模块环（`npm run check:architecture`）。
+- 桥接行为测试：**38/38 通过**（`npm test`）。
+- 架构适应度检查：**PASS**，23 个源码模块、30 条本地依赖、0 违规、0 模块环（`npm run check:architecture`）。
 - HarmonyOS debug 构建：成功。
 - HarmonyOS release 构建：成功；解包 10 个条目，无损坏项；`module.json` 验证版本、模式与非调试标志。
 - 源码中的个人网络标识扫描：真实部署地址、自有域名、服务器/内网地址、IPv6 前缀与相关日志均已清除；仅保留软件运行必需的回环监听和测试保留地址。
@@ -50,10 +50,11 @@
 - 系统通知权限、后台通知、点击后刷新最新快照/对话/余额。
 - 低余额设置、通知、恢复撤销与持久化冷却。
 - 手机端会话统计状态条，读数随新步骤实时变化。
-- 手机端分层解耦后的 debug 与 release 编译，以及桥接 37 项测试。
+- 手机端分层解耦后的 debug 与 release 编译，以及桥接 38 项测试。
 
 ## 4. 验证边界
 
 - 真机上的最终签名与厂商系统差异需由设备方的签名包验证；本仓库的 release HAP 未签名。
+- 1.14.0 可交互运行时状态条：权限/模型通过DSH原生服务、Craft通过其本机Bearer接口。真实桥接验证：选项接口返回4个权限预设及去重后的模型目录；幂等提交当前权限与 deepseek-account/deepseek-flash/high 成功；Craft桥真实关→开、净室→深度→净室均成功并恢复原状态。最终release模拟器真实点击：权限打开运行时设置面板；MCP桥“关闭”后手机立即显示已关闭，再点“开启”恢复；点击当前模型卡片后桥接审计记录 runtime_model_changed 且面板关闭、状态条保持 High。新增38/38测试通过，release版本1140000。
 - 1.13.0 运行时状态条：新增 `runtime-presenter` 与 `craft-status` 单元测试，桥接共37/37通过。真实 debug 包在模拟器对话页显示 `完全权限 · 桥 开 · 净室模式 · 1214 DeepSeek-V4.1-Flash High`，与桌面工具栏一致；截图未纳入仓库。最终 release 构建成功并校验版本1130000/release/非调试。
 - 本报告不包含任何真实部署地址、凭据、设备 token 或服务器/路由器管理材料。

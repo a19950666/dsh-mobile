@@ -194,6 +194,60 @@ export class MobileBridge extends EventEmitter {
     return result
   }
 
+  /** Available preset/model choices for the phone runtime menus. */
+  async getRuntimeControls(sessionId) {
+    if (typeof this.taskSource.getRuntimeControls !== 'function') return { sessionId, permissionOptions: [], models: [] }
+    const result = await this.taskSource.getRuntimeControls(sessionId)
+    return {
+      sessionId,
+      permissionOptions: Array.isArray(result?.permissionOptions) ? result.permissionOptions : [],
+      models: Array.isArray(result?.models) ? result.models : [],
+    }
+  }
+
+  async setSessionPermission(sessionId, preset, device) {
+    if (typeof this.taskSource.setPermission !== 'function') throw Object.assign(new Error('Permission presets are unavailable.'), { code: 'runtime_unavailable' })
+    const result = await this.taskSource.setPermission(sessionId, preset)
+    if (result?.ok === true) {
+      void this.store.audit({ action: 'runtime_permission_changed', sessionId, deviceId: device.id, deviceName: device.name, value: preset, outcome: 'changed' })
+      this.requestRefresh(0)
+    }
+    return result
+  }
+
+  async setSessionModel(sessionId, selection, device) {
+    if (typeof this.taskSource.setModel !== 'function') throw Object.assign(new Error('Session model selection is unavailable.'), { code: 'runtime_unavailable' })
+    const result = await this.taskSource.setModel(sessionId, selection)
+    if (result?.ok === true) {
+      void this.store.audit({
+        action: 'runtime_model_changed', sessionId, deviceId: device.id, deviceName: device.name,
+        value: `${selection.provider}/${selection.model}${selection.reasoningEffort ? '/' + selection.reasoningEffort : ''}`, outcome: 'changed',
+      })
+      this.requestRefresh(0)
+    }
+    return result
+  }
+
+  async setCraftBridge(enabled, device) {
+    if (typeof this.taskSource.setCraftBridge !== 'function') throw Object.assign(new Error('Craft Anything is unavailable.'), { code: 'craft_unavailable' })
+    const result = await this.taskSource.setCraftBridge(enabled)
+    if (result?.ok === true) {
+      void this.store.audit({ action: 'runtime_craft_bridge_changed', deviceId: device.id, deviceName: device.name, value: enabled ? 'on' : 'off', outcome: 'changed' })
+      this.requestRefresh(0)
+    }
+    return result
+  }
+
+  async setCraftMode(mode, device) {
+    if (typeof this.taskSource.setCraftMode !== 'function') throw Object.assign(new Error('Craft Anything is unavailable.'), { code: 'craft_unavailable' })
+    const result = await this.taskSource.setCraftMode(mode)
+    if (result?.ok === true) {
+      void this.store.audit({ action: 'runtime_craft_mode_changed', deviceId: device.id, deviceName: device.name, value: mode, outcome: 'changed' })
+      this.requestRefresh(0)
+    }
+    return result
+  }
+
   /** Read the signed-in DSH account's wallet balances (no credentials/profile). */
   async getAccountBalance() {
     if (typeof this.taskSource.readAccountBalance !== 'function') {

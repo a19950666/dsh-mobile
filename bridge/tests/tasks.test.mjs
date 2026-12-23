@@ -455,7 +455,7 @@ test('runtime strip projects permission, model revision and reasoning effort fro
   ]
   assert.deepEqual(runtimeFromEvents(events, { craft: { available: true, bridgeEnabled: true, mode: 'clean' } }), {
     permission: { id: 'danger-full-access', label: '完全权限' },
-    model: { id: 'deepseek-flash', provider: 'deepseek-account', name: 'DeepSeek-V4.1-Flash', effort: 'High', badge: '1214' },
+    model: { id: 'deepseek-flash', provider: 'deepseek-account', name: 'DeepSeek-V4.1-Flash', effort: 'High', effortId: 'high', badge: '1214' },
     craft: { available: true, bridgeEnabled: true, mode: 'clean' },
   })
   assert.equal(runtimeFromEvents(events, { permission: { id: 'read-only', label: '只读（自定义）' } }).permission.label, '只读（自定义）')

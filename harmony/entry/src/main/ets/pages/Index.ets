@@ -14,6 +14,8 @@ import {
   NotificationPreferences,
   PairDto,
   RunProgressModel,
+  RuntimeModelOptionDto,
+  RuntimeOptionDto,
   SessionMetricsModel,
   SessionRuntimeModel,
   SavedConnection,
@@ -167,6 +169,11 @@ struct Index {
   @State runProgress: RunProgressModel = new RunProgressModel();
   @State sessionMetrics: SessionMetricsModel = new SessionMetricsModel();
   @State sessionRuntime: SessionRuntimeModel = new SessionRuntimeModel();
+  @State runtimePanelVisible: boolean = false;
+  @State runtimeControlsLoading: boolean = false;
+  @State runtimeMutating: boolean = false;
+  @State runtimePermissionOptions: RuntimeOptionDto[] = [];
+  @State runtimeModelOptions: RuntimeModelOptionDto[] = [];
   @State balanceAlert: BalanceAlertModel = new BalanceAlertModel();
   @State balanceAlertSaving: boolean = false;
   @State notificationPermission: boolean = false;
@@ -1785,6 +1792,138 @@ struct Index {
     } finally {
       this.previewLoadingId = '';
     }
+  }
+
+  private async openRuntimePanel(): Promise<void> {
+    if (this.runtimeMutating || this.runtimeControlsLoading || this.api === null
+      || this.token.length === 0 || this.detailTaskId.length === 0) {
+      return;
+    }
+    this.runtimeControlsLoading = true;
+    try {
+      const controls = await this.api.getRuntimeControls(this.token, this.detailTaskId);
+      this.runtimePermissionOptions = Array.isArray(controls.permissionOptions) ? controls.permissionOptions : [];
+      this.runtimeModelOptions = Array.isArray(controls.models) ? controls.models : [];
+      this.runtimePanelVisible = true;
+    } catch (error) {
+      const failure = error as Error;
+      if (failure instanceof ApiException && failure.status === 401) {
+        this.handleAuthLost();
+      } else {
+        this.showToast(describeApiError(failure));
+      }
+    } finally {
+      this.runtimeControlsLoading = false;
+    }
+  }
+
+  private closeRuntimePanel(): void {
+    if (!this.runtimeMutating) this.runtimePanelVisible = false;
+  }
+
+  private async applyRuntimePermission(preset: string): Promise<void> {
+    if (this.runtimeMutating || this.api === null || this.detailTaskId.length === 0) return;
+    this.runtimeMutating = true;
+    try {
+      await this.api.setRuntimePermission(this.token, this.detailTaskId, preset);
+      this.showToast('权限模式已切换');
+      this.runtimePanelVisible = false;
+      await this.refreshConversation(true, true, true);
+    } catch (error) {
+      this.showRuntimeError(error as Error);
+    } finally {
+      this.runtimeMutating = false;
+    }
+  }
+
+  private async applyRuntimeModel(provider: string, model: string, effort: string): Promise<void> {
+    if (this.runtimeMutating || this.api === null || this.detailTaskId.length === 0) return;
+    this.runtimeMutating = true;
+    try {
+      await this.api.setRuntimeModel(this.token, this.detailTaskId, provider, model, effort);
+      this.showToast('模型设置已更新');
+      this.runtimePanelVisible = false;
+      await this.refreshConversation(true, true, true);
+    } catch (error) {
+      this.showRuntimeError(error as Error);
+    } finally {
+      this.runtimeMutating = false;
+    }
+  }
+
+  private async toggleCraftBridge(): Promise<void> {
+    if (this.runtimeMutating || this.api === null || this.token.length === 0) return;
+    const next = !this.sessionRuntime.craftBridgeEnabled;
+    this.runtimeMutating = true;
+    try {
+      await this.api.setCraftBridge(this.token, next);
+      this.showToast(next ? 'Craft MCP 桥已开启' : 'Craft MCP 桥已关闭');
+      await this.refreshConversation(true, true, true);
+    } catch (error) {
+      this.showRuntimeError(error as Error);
+    } finally {
+      this.runtimeMutating = false;
+    }
+  }
+
+  private async toggleCraftMode(): Promise<void> {
+    if (this.runtimeMutating || this.api === null || this.token.length === 0) return;
+    const next = this.sessionRuntime.craftMode === 'deep' ? 'clean' : 'deep';
+    this.runtimeMutating = true;
+    this.showToast(next === 'deep' ? '正在切换到深度模式…' : '正在切回净室模式…');
+    try {
+      await this.api.setCraftMode(this.token, next);
+      this.showToast(next === 'deep' ? '已切换到深度模式' : '已切换到净室模式');
+      await this.refreshConversation(true, true, true);
+    } catch (error) {
+      this.showRuntimeError(error as Error);
+    } finally {
+      this.runtimeMutating = false;
+    }
+  }
+
+  private showRuntimeError(error: Error): void {
+    if (error instanceof ApiException && error.status === 401) {
+      this.handleAuthLost();
+    } else {
+      this.showToast(describeApiError(error));
+    }
+  }
+
+  private runtimeModelIsCurrent(item: RuntimeModelOptionDto): boolean {
+    return item.provider === this.sessionRuntime.modelProvider && item.id === this.sessionRuntime.modelId;
+  }
+
+  private runtimeOptionLabel(item: RuntimeOptionDto): string {
+    return item.label !== undefined && item.label.length > 0 ? item.label : (item.id !== undefined ? item.id : '');
+  }
+
+  private runtimeModelTitle(item: RuntimeModelOptionDto): string {
+    return item.name !== undefined && item.name.length > 0 ? item.name : (item.id !== undefined ? item.id : '');
+  }
+
+  private runtimeEfforts(item: RuntimeModelOptionDto): RuntimeOptionDto[] {
+    return item.efforts !== undefined ? item.efforts : [];
+  }
+
+  private runtimeDefaultEffort(item: RuntimeModelOptionDto): string {
+    return item.defaultEffort !== undefined ? item.defaultEffort : '';
+  }
+
+  private chooseRuntimeModel(item: RuntimeModelOptionDto): void {
+    const effort = this.runtimeModelIsCurrent(item) ? this.sessionRuntime.modelEffortId : this.runtimeDefaultEffort(item);
+    this.applyRuntimeModel(item.provider !== undefined ? item.provider : '',
+      item.id !== undefined ? item.id : '', effort);
+  }
+
+  private runtimeEffortIsCurrent(item: RuntimeModelOptionDto, effort: RuntimeOptionDto): boolean {
+    return this.runtimeModelIsCurrent(item) && (effort.id === this.sessionRuntime.modelEffortId
+      || effort.label === this.sessionRuntime.modelEffort);
+  }
+
+  private chooseRuntimeEffort(item: RuntimeModelOptionDto, effort: RuntimeOptionDto): void {
+    this.applyRuntimeModel(item.provider !== undefined ? item.provider : '',
+      item.id !== undefined ? item.id : '', effort.id !== undefined ? effort.id : '');
   }
 
   private metricsTpsText(): string {
@@ -4155,7 +4294,7 @@ struct Index {
               this.confirmForget();
             })
 
-          Text('DSH 随行 1.13.0 · 协议版本 1')
+          Text('DSH 随行 1.14.0 · 协议版本 1')
             .fontSize(12)
             .fontColor('#93A0B5')
             .textAlign(TextAlign.Center)
@@ -4244,33 +4383,40 @@ struct Index {
             Text('◇ ')
               .fontSize(12)
               .fontColor('#41536E')
+              .onClick(() => { this.openRuntimePanel(); })
             Text(this.sessionRuntime.permissionLabel)
               .fontSize(12)
               .fontColor('#263652')
               .fontWeight(FontWeight.Medium)
               .margin({ right: 4 })
+              .onClick(() => { this.openRuntimePanel(); })
             Text('⌄')
               .fontSize(11)
               .fontColor(C_MUTED)
               .margin({ right: 14 })
+              .onClick(() => { this.openRuntimePanel(); })
           }
           if (this.sessionRuntime.craftAvailable) {
             Text('●')
               .fontSize(8)
               .fontColor(this.sessionRuntime.craftBridgeEnabled ? '#F5A623' : '#B8C2D0')
               .margin({ right: 5 })
+              .onClick(() => { this.toggleCraftBridge(); })
             Text(this.sessionRuntime.craftBridgeEnabled ? '桥 开' : '桥 关')
               .fontSize(12)
               .fontColor('#3E4A5F')
               .margin({ right: 13 })
+              .onClick(() => { this.toggleCraftBridge(); })
             Text('●')
               .fontSize(8)
               .fontColor(this.sessionRuntime.craftMode === 'deep' ? C_GREEN : '#C7D0DC')
               .margin({ right: 5 })
+              .onClick(() => { this.toggleCraftMode(); })
             Text(this.sessionRuntime.craftMode === 'deep' ? '深度模式' : '净室模式')
               .fontSize(12)
               .fontColor('#3E4A5F')
               .margin({ right: 14 })
+              .onClick(() => { this.toggleCraftMode(); })
           }
           if (this.sessionRuntime.modelName.length > 0) {
             if (this.sessionRuntime.modelBadge.length > 0) {
@@ -4282,6 +4428,7 @@ struct Index {
                 .borderRadius(9)
                 .padding({ left: 7, right: 7, top: 2, bottom: 2 })
                 .margin({ right: 6 })
+                .onClick(() => { this.openRuntimePanel(); })
             }
             Text(this.sessionRuntime.modelName
               + (this.sessionRuntime.modelEffort.length > 0 ? ' ' + this.sessionRuntime.modelEffort : ''))
@@ -4289,9 +4436,11 @@ struct Index {
               .fontColor('#263652')
               .maxLines(1)
               .margin({ right: 4 })
+              .onClick(() => { this.openRuntimePanel(); })
             Text('⌄')
               .fontSize(11)
               .fontColor(C_MUTED)
+              .onClick(() => { this.openRuntimePanel(); })
           }
         }
         .alignItems(VerticalAlign.Center)
@@ -5284,6 +5433,210 @@ struct Index {
   }
 
   @Builder
+  RuntimeSettingsSheet() {
+    Stack({ alignContent: Alignment.Bottom }) {
+      Row()
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#730B1428')
+        .onClick(() => { this.closeRuntimePanel(); })
+
+      Column() {
+        Row() {
+          Column() {
+            Text('运行时设置')
+              .fontSize(20)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(C_TEXT)
+            Text('修改当前任务的权限、模型与 Craft 分析模式')
+              .fontSize(12)
+              .fontColor(C_MUTED)
+              .margin({ top: 4 })
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+
+          Text(this.runtimeMutating ? '应用中…' : '完成')
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(C_PRIMARY)
+            .padding({ left: 14, right: 4, top: 10, bottom: 10 })
+            .onClick(() => { this.closeRuntimePanel(); })
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Top)
+        .padding({ left: 20, right: 16, top: 18, bottom: 8 })
+
+        Scroll() {
+          Column() {
+            Text('权限模式')
+              .fontSize(13)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(C_MUTED)
+              .margin({ bottom: 9 })
+            if (this.runtimePermissionOptions.length === 0) {
+              Text('暂无可切换的权限预设')
+                .fontSize(12)
+                .fontColor(C_MUTED)
+            } else {
+              Flex({ wrap: FlexWrap.Wrap }) {
+                ForEach(this.runtimePermissionOptions, (item: RuntimeOptionDto) => {
+                  Text((item.id === this.sessionRuntime.permissionId ? '✓ ' : '') + this.runtimeOptionLabel(item))
+                    .fontSize(13)
+                    .fontWeight(item.id === this.sessionRuntime.permissionId ? FontWeight.Medium : FontWeight.Regular)
+                    .fontColor(item.id === this.sessionRuntime.permissionId ? C_PRIMARY : '#46556C')
+                    .backgroundColor(item.id === this.sessionRuntime.permissionId ? C_PRIMARY_SOFT : '#F2F5FA')
+                    .borderRadius(12)
+                    .padding({ left: 13, right: 13, top: 8, bottom: 8 })
+                    .margin({ right: 8, bottom: 8 })
+                    .onClick(() => {
+                      if (item.id !== undefined && item.id !== this.sessionRuntime.permissionId) this.applyRuntimePermission(item.id);
+                    })
+                })
+              }
+              .width('100%')
+            }
+
+            if (this.sessionRuntime.craftAvailable) {
+              Text('Craft Anything')
+                .fontSize(13)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(C_MUTED)
+                .margin({ top: 13, bottom: 7 })
+              Row() {
+                Text('●')
+                  .fontSize(10)
+                  .fontColor(this.sessionRuntime.craftBridgeEnabled ? '#F5A623' : '#B8C2D0')
+                  .margin({ right: 8 })
+                Column() {
+                  Text('MCP 桥')
+                    .fontSize(14)
+                    .fontColor(C_TEXT)
+                  Text(this.sessionRuntime.craftBridgeEnabled ? '已开启，Craft 工具可用' : '已关闭，Craft 工具已从上下文移除')
+                    .fontSize(11)
+                    .fontColor(C_MUTED)
+                    .margin({ top: 2 })
+                }
+                .alignItems(HorizontalAlign.Start)
+                .layoutWeight(1)
+                Text(this.sessionRuntime.craftBridgeEnabled ? '关闭' : '开启')
+                  .fontSize(13)
+                  .fontColor(this.sessionRuntime.craftBridgeEnabled ? '#A25100' : C_GREEN)
+                  .backgroundColor(this.sessionRuntime.craftBridgeEnabled ? C_AMBER_SOFT : C_GREEN_SOFT)
+                  .borderRadius(10)
+                  .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+                  .onClick(() => { this.toggleCraftBridge(); })
+              }
+              .width('100%')
+              .padding({ top: 9, bottom: 9 })
+              .alignItems(VerticalAlign.Center)
+              Row() {
+                Text('●')
+                  .fontSize(10)
+                  .fontColor(this.sessionRuntime.craftMode === 'deep' ? C_GREEN : '#C7D0DC')
+                  .margin({ right: 8 })
+                Column() {
+                  Text(this.sessionRuntime.craftMode === 'deep' ? '深度模式' : '净室模式')
+                    .fontSize(14)
+                    .fontColor(C_TEXT)
+                  Text(this.sessionRuntime.craftMode === 'deep' ? '可读取目标内部以进行深度检查' : '不读取目标内部，默认更安全')
+                    .fontSize(11)
+                    .fontColor(C_MUTED)
+                    .margin({ top: 2 })
+                }
+                .alignItems(HorizontalAlign.Start)
+                .layoutWeight(1)
+                Text(this.sessionRuntime.craftMode === 'deep' ? '切回净室' : '切换到深度')
+                  .fontSize(13)
+                  .fontColor(C_PRIMARY)
+                  .backgroundColor(C_PRIMARY_SOFT)
+                  .borderRadius(10)
+                  .padding({ left: 13, right: 13, top: 8, bottom: 8 })
+                  .onClick(() => { this.toggleCraftMode(); })
+              }
+              .width('100%')
+              .padding({ top: 9, bottom: 9 })
+              .alignItems(VerticalAlign.Center)
+            }
+
+            Text('模型与推理档位')
+              .fontSize(13)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(C_MUTED)
+              .margin({ top: 14, bottom: 8 })
+            if (this.runtimeModelOptions.length === 0) {
+              Text('电脑端没有返回可切换的模型')
+                .fontSize(12)
+                .fontColor(C_MUTED)
+            } else {
+              ForEach(this.runtimeModelOptions, (item: RuntimeModelOptionDto) => {
+                Column() {
+                  Row() {
+                    Text(this.runtimeModelTitle(item))
+                      .fontSize(14)
+                      .fontWeight(this.runtimeModelIsCurrent(item) ? FontWeight.Medium : FontWeight.Regular)
+                      .fontColor(this.runtimeModelIsCurrent(item) ? C_PRIMARY : C_TEXT)
+                      .layoutWeight(1)
+                    if (this.runtimeModelIsCurrent(item)) {
+                      Text('当前模型')
+                        .fontSize(10)
+                        .fontColor(C_PRIMARY)
+                        .backgroundColor(C_PRIMARY_SOFT)
+                        .borderRadius(8)
+                        .padding({ left: 7, right: 7, top: 3, bottom: 3 })
+                    }
+                  }
+                  .width('100%')
+                  .onClick(() => { this.chooseRuntimeModel(item); })
+                  if (this.runtimeModelIsCurrent(item) && this.runtimeEfforts(item).length > 0) {
+                    Row() {
+                      ForEach(this.runtimeEfforts(item), (effort: RuntimeOptionDto) => {
+                        Text(effort.label !== undefined ? effort.label : (effort.id !== undefined ? effort.id : ''))
+                          .fontSize(11)
+                          .fontColor(this.runtimeEffortIsCurrent(item, effort) ? C_PRIMARY : '#53627A')
+                          .backgroundColor(this.runtimeEffortIsCurrent(item, effort) ? C_PRIMARY_SOFT : '#F2F5FA')
+                          .borderRadius(9)
+                          .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+                          .margin({ right: 7, top: 8 })
+                          .onClick(() => { this.chooseRuntimeEffort(item, effort); })
+                      })
+                    }
+                    .width('100%')
+                  }
+                }
+                .width('100%')
+                .alignItems(HorizontalAlign.Start)
+                .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+                .margin({ bottom: 7 })
+                .backgroundColor(this.runtimeModelIsCurrent(item) ? '#F4F8FF' : '#FAFBFD')
+                .borderRadius(12)
+              })
+            }
+            if (this.runtimeMutating) {
+              Text('正在应用修改，请稍候… Craft 模式切换可能需要等待正在执行的调用完成。')
+                .fontSize(12)
+                .fontColor(C_PRIMARY)
+                .padding({ top: 10, bottom: 14 })
+            }
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+          .padding({ left: 20, right: 16, bottom: 24 })
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .scrollBar(BarState.Auto)
+      }
+      .width('100%')
+      .height('82%')
+      .backgroundColor(C_SURFACE)
+      .borderRadius({ topLeft: 26, topRight: 26 })
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
   NewTaskSheet() {
     Stack({ alignContent: Alignment.Bottom }) {
       Row()
@@ -5491,6 +5844,9 @@ struct Index {
       }
       if (this.previewVisible) {
         this.FilePreviewSheet()
+      }
+      if (this.runtimePanelVisible) {
+        this.RuntimeSettingsSheet()
       }
     }
     .width('100%')

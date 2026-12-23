@@ -1,6 +1,6 @@
 # DSH 随行 · 分层架构与依赖边界
 
-本文记录 1.12.x 的依赖梳理与分层解耦；1.13.0 新增运行时状态条的纯领域 presenter 与只读 Craft 状态适配器。目标不是增加功能，而是让 **协议/领域规则、外部适配、传输和 UI** 的变化不再互相牵扯，同时保持 HTTP/SSE 协议、手机 UI 行为和既有测试完全兼容。
+本文记录 1.12.x 的依赖梳理与分层解耦；1.13.0 新增运行时状态条的纯领域 presenter 与 Craft 状态适配器；1.14.0 增加其写入侧窄接口（DSH permission/model、Craft authenticated local API），仍由桥接编排与HTTP鉴权围栏控制。目标不是增加功能，而是让 **协议/领域规则、外部适配、传输和 UI** 的变化不再互相牵扯，同时保持 HTTP/SSE 协议、手机 UI 行为和既有测试完全兼容。
 
 ## 1. 梳理结论：此前的耦合热点
 
@@ -104,7 +104,7 @@ npm run check:architecture
 # 或：node ..\tools\check-architecture.mjs --json
 ```
 
-当前结果：**PASS**（22 个源码模块、28 条本地依赖、0 违规、0 循环）。架构检查不替代运行时测试；另有 `npm test` 的 37 项行为测试与 Harmony 构建/模拟器回归。
+当前结果：**PASS**（23 个源码模块、30 条本地依赖、0 违规、0 循环）。架构检查不替代运行时测试；另有 `npm test` 的 38 项行为测试与 Harmony 构建/模拟器回归。
 
 ## 5. 兼容性与后续边界
 
@@ -112,4 +112,4 @@ npm run check:architecture
 - `Models.ets` 仍是共享契约的聚合入口，适合作为后续按领域拆分 DTO 的起点；当前为避免 ArkTS 再导出与 UI 导入回归，不在此轮强行拆成多文件。
 - `dsh-tasks.js` 的 DSH 适配和 `http-server.js` 的路由仍是较大的内聚文件；进一步可按 HTTP route group / DSH adapter（tasks、conversation、files、account）拆分，但需同步扩展 fixtures，收益低于本轮先隔离纯规则。
 - 第二轮死代码清理：`Index` 删除 `restartSync`、`completedTaskCount`、`taskMatchesFilter` 包装；删除未使用的 `CountsModel` 导入、`ApiErrorDto`、`tools/emulator-approve-driver.mjs` 与 `bridge/tests/live-phone-simulator.mjs`。公共协议/测试所需导出保留。
-- 下一步推荐：把 `Index` 的 TaskTab、ConversationView、Mine/Notification、NewTask/Preview 拆成独立 ArkUI 组件，状态和外设调用通过 props/回调注入，逐步把编排逻辑迁入无 ArkUI 依赖的控制器；每次拆分都以现有 37 项桥接测试 + 双构建 + 模拟器通知/对话回归为门槛。
+- 下一步推荐：把 `Index` 的 TaskTab、ConversationView、Mine/Notification、NewTask/Preview 拆成独立 ArkUI 组件，状态和外设调用通过 props/回调注入，逐步把编排逻辑迁入无 ArkUI 依赖的控制器；每次拆分都以现有 38 项桥接测试 + 双构建 + 模拟器通知/对话回归为门槛。

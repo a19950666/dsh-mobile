@@ -6,8 +6,9 @@ import {
   conversationProgressFromEvents,
   sessionMetricsFromProjections,
 } from './domain/conversation-presenter.js'
-import { runtimeFromEvents } from './domain/runtime-presenter.js'
+import { permissionLabel, runtimeFromEvents } from './domain/runtime-presenter.js'
 import { readCraftStatus } from './craft-status.js'
+import { updateCraftState } from './craft-control.js'
 
 export {
   conversationMessagesFromEvents,
@@ -453,6 +454,108 @@ export function createDshTaskSource(ctx, { maxSessions = 24, maxHistoryTurns = 8
     },
 
     /**
+     * Options for the runtime status strip's menus. Session permission presets
+     * come from DSH's catalog; models/efforts come from the live model catalog.
+     */
+    async getRuntimeControls(sessionId) {
+      let permissionOptions = []
+      try {
+        const service = typeof ctx.get === 'function' ? ctx.get('permissionPresets') : ctx.permissionPresets
+        const catalog = typeof service?.catalog === 'function' ? await service.catalog() : null
+        for (const option of catalog?.options ?? []) {
+          if (typeof option?.value === 'string' && option.value.length > 0) {
+            const rawLabel = option.name ?? option.label ?? option.value
+            permissionOptions.push({
+              id: truncateText(option.value, 40),
+              label: truncateText(rawLabel === option.value ? permissionLabel(option.value) : rawLabel, 40),
+            })
+          }
+        }
+      } catch {
+        permissionOptions = []
+      }
+      const models = []
+      try {
+        const controller = typeof ctx.get === 'function' ? ctx.get('modelController') : ctx.modelController
+        const catalog = typeof controller?.catalog === 'function' ? await controller.catalog() : null
+        let preferredProvider = ''
+        try {
+          preferredProvider = ctx.sessions.get(sessionId)?.requestHeader?.()?.config?.provider ?? ''
+        } catch {
+          preferredProvider = ''
+        }
+        const groups = [...(catalog?.groups ?? [])].sort((left, right) =>
+          Number(right?.id === preferredProvider) - Number(left?.id === preferredProvider))
+        const seenModels = new Set()
+        for (const group of groups) {
+          for (const model of group?.models ?? []) {
+            if (typeof model?.id !== 'string' || typeof group?.id !== 'string') continue
+            if (seenModels.has(model.id)) continue
+            seenModels.add(model.id)
+            const efforts = []
+            for (const effort of model.reasoning?.efforts ?? []) {
+              if (typeof effort?.id === 'string') efforts.push({ id: truncateText(effort.id, 32), label: truncateText(effort.name ?? effort.id, 32) })
+            }
+            models.push({
+              provider: truncateText(group.id, 64),
+              providerName: truncateText(group.name ?? group.id, 64),
+              id: truncateText(model.id, 120),
+              name: truncateText(model.name ?? model.id, 80),
+              efforts,
+              defaultEffort: typeof model.reasoning?.defaultEffort === 'string' ? truncateText(model.reasoning.defaultEffort, 32) : '',
+            })
+          }
+        }
+      } catch {
+        // A missing catalog leaves an empty model menu; no core state is touched.
+      }
+      return { sessionId, permissionOptions, models }
+    },
+
+    /** Switch the effective permission preset of a live session through DSH's own setter. */
+    async setPermission(sessionId, preset) {
+      const service = typeof ctx.get === 'function' ? ctx.get('permissionPresets') : ctx.permissionPresets
+      const liveSession = ctx.sessions.get(sessionId)
+      if (typeof service?.set !== 'function' || typeof service?.catalog !== 'function') {
+        throw Object.assign(new Error('Permission presets are unavailable.'), { code: 'runtime_unavailable' })
+      }
+      if (liveSession === undefined) {
+        throw Object.assign(new Error('This task must be live on the desktop before changing its permission preset.'), { code: 'runtime_not_live' })
+      }
+      const catalog = await service.catalog()
+      if (!catalog?.options?.some(option => option?.value === preset)) {
+        throw Object.assign(new Error('Unknown permission preset.'), { code: 'gateway/bad-request' })
+      }
+      await service.set(liveSession, preset)
+      return { ok: true, preset }
+    },
+
+    /** Use DSH's session-controller selection so the change is durable and resumes if needed. */
+    async setModel(sessionId, { provider, model, reasoningEffort }) {
+      if (typeof ctx.sessionController?.selectModel !== 'function') {
+        throw Object.assign(new Error('Session model selection is unavailable.'), { code: 'runtime_unavailable' })
+      }
+      const request = { sessionId, provider, model }
+      if (typeof reasoningEffort === 'string' && reasoningEffort.length > 0) request.reasoningEffort = reasoningEffort
+      const result = await ctx.sessionController.selectModel(request)
+      return { ok: true, selected: result?.selected ?? request }
+    },
+
+    /** Toggle the optional Craft plugin bridge via its authenticated local API. */
+    async setCraftBridge(enabled) {
+      const web = typeof ctx.get === 'function' ? ctx.get('webServer') : ctx.webServer
+      const origin = typeof web?.getOrigin === 'function' ? web.getOrigin() : process.env.DSH_WEB_URL
+      return updateCraftState({ kind: 'bridge', value: enabled, origin })
+    },
+
+    /** Switch the optional Craft plugin clean/deep mode and wait for its drain. */
+    async setCraftMode(mode) {
+      const web = typeof ctx.get === 'function' ? ctx.get('webServer') : ctx.webServer
+      const origin = typeof web?.getOrigin === 'function' ? web.getOrigin() : process.env.DSH_WEB_URL
+      return updateCraftState({ kind: 'mode', value: mode, origin })
+    },
+
+    /**
      * Read only the signed-in DeepSeek account's wallet balances through DSH's
      * account service. Credentials, profile, email and tokens never leave the
      * desktop process; only currency/decimal strings are returned.
@@ -466,7 +569,7 @@ export function createDshTaskSource(ctx, { maxSessions = 24, maxHistoryTurns = 8
         const state = await account.getState()
         if (state?.status !== 'credential-stored') return { status: 'signed_out', wallets: [] }
         const result = await account.getBalance({
-          version: '1.13.0',
+          version: '1.14.0',
           locale: 'zh-CN',
           timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60,
         })

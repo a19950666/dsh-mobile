@@ -14,6 +14,10 @@ const MODEL_LABELS = {
 
 const EFFORT_LABELS = { off: 'Off', low: 'Low', medium: 'Medium', high: 'High', max: 'Max' }
 
+export function permissionLabel(id) {
+  return PERMISSION_LABELS[id] ?? id
+}
+
 function permissionFromEvents(events) {
   if (!Array.isArray(events)) return null
   for (let index = events.length - 1; index >= 0; index--) {
@@ -21,7 +25,7 @@ function permissionFromEvents(events) {
     if (event?.type !== 'permission/preset') continue
     const id = event.data?.preset
     if (typeof id === 'string' && id.length > 0) {
-      return { id, label: PERMISSION_LABELS[id] ?? id }
+      return { id, label: permissionLabel(id) }
     }
   }
   return null
@@ -56,6 +60,7 @@ function modelFromEvents(events) {
     provider,
     name: known?.name ?? id,
     effort: effort.length > 0 ? EFFORT_LABELS[effort] ?? effort : null,
+    effortId: effort.length > 0 ? effort : null,
   }
   if (known?.badge !== undefined) model.badge = known.badge
   return model
@@ -71,7 +76,7 @@ export function runtimeFromEvents(events, live = {}) {
     const id = live.permission.id
     const label = typeof live.permission.label === 'string' && live.permission.label.length > 0
       ? live.permission.label
-      : PERMISSION_LABELS[id] ?? id
+      : permissionLabel(id)
     permission = { id, label }
   }
   const model = modelFromEvents(events)

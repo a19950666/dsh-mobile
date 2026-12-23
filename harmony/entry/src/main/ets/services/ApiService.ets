@@ -8,6 +8,8 @@ import {
   DecisionDto,
   DeliverablesDto,
   PairDto,
+  RuntimeControlsDto,
+  RuntimeUpdateDto,
   SendMessageDto,
   SnapshotDto
 } from '../model/Models';
@@ -52,6 +54,24 @@ interface CreateTaskRequest {
 }
 
 interface EmptyRequest {
+}
+
+interface RuntimePresetRequest {
+  preset: string;
+}
+
+interface RuntimeModelRequest {
+  provider: string;
+  model: string;
+  reasoningEffort?: string;
+}
+
+interface RuntimeBridgeRequest {
+  enabled: boolean;
+}
+
+interface RuntimeModeRequest {
+  mode: string;
 }
 
 interface RawResponse {
@@ -134,7 +154,7 @@ export class ApiClient {
       code: code,
       deviceName: deviceName,
       platform: 'HarmonyOS NEXT',
-      appVersion: '1.13.0'
+      appVersion: '1.14.0'
     };
     const raw = await this.requestText(http.RequestMethod.POST, '/v1/pair', '', JSON.stringify(payload));
     this.throwIfError(raw);
@@ -178,6 +198,57 @@ export class ApiClient {
       return JSON.parse(raw.text) as ConversationDto;
     } catch (error) {
       throw new ApiException(502, 'bad_response', '电脑端返回了无法识别的对话数据。');
+    }
+  }
+
+  async getRuntimeControls(token: string, sessionId: string): Promise<RuntimeControlsDto> {
+    const path = '/v1/sessions/' + encodeURIComponent(sessionId) + '/runtime/options';
+    const raw = await this.requestText(http.RequestMethod.GET, path, token, '');
+    this.throwIfError(raw);
+    try {
+      return JSON.parse(raw.text) as RuntimeControlsDto;
+    } catch (error) {
+      throw new ApiException(502, 'bad_response', '电脑端返回了无法识别的运行时选项。');
+    }
+  }
+
+  async setRuntimePermission(token: string, sessionId: string, preset: string): Promise<RuntimeUpdateDto> {
+    const payload: RuntimePresetRequest = { preset: preset };
+    const path = '/v1/sessions/' + encodeURIComponent(sessionId) + '/runtime/permission';
+    const raw = await this.requestText(http.RequestMethod.POST, path, token, JSON.stringify(payload), 30000);
+    this.throwIfError(raw);
+    return this.parseRuntimeUpdate(raw.text);
+  }
+
+  async setRuntimeModel(token: string, sessionId: string, provider: string, model: string,
+    reasoningEffort: string): Promise<RuntimeUpdateDto> {
+    const payload: RuntimeModelRequest = { provider: provider, model: model };
+    if (reasoningEffort.length > 0) payload.reasoningEffort = reasoningEffort;
+    const path = '/v1/sessions/' + encodeURIComponent(sessionId) + '/runtime/model';
+    const raw = await this.requestText(http.RequestMethod.POST, path, token, JSON.stringify(payload), 45000);
+    this.throwIfError(raw);
+    return this.parseRuntimeUpdate(raw.text);
+  }
+
+  async setCraftBridge(token: string, enabled: boolean): Promise<RuntimeUpdateDto> {
+    const payload: RuntimeBridgeRequest = { enabled: enabled };
+    const raw = await this.requestText(http.RequestMethod.POST, '/v1/craft/bridge', token, JSON.stringify(payload), 40000);
+    this.throwIfError(raw);
+    return this.parseRuntimeUpdate(raw.text);
+  }
+
+  async setCraftMode(token: string, mode: string): Promise<RuntimeUpdateDto> {
+    const payload: RuntimeModeRequest = { mode: mode };
+    const raw = await this.requestText(http.RequestMethod.POST, '/v1/craft/mode', token, JSON.stringify(payload), 45000);
+    this.throwIfError(raw);
+    return this.parseRuntimeUpdate(raw.text);
+  }
+
+  private parseRuntimeUpdate(text: string): RuntimeUpdateDto {
+    try {
+      return JSON.parse(text) as RuntimeUpdateDto;
+    } catch (error) {
+      throw new ApiException(502, 'bad_response', '电脑端返回了无法识别的修改结果。');
     }
   }
 
