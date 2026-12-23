@@ -38,7 +38,16 @@ function modelFromEvents(events) {
   let effort = ''
   for (let index = events.length - 1; index >= 0; index--) {
     const event = events[index]
-    if (event?.type === 'request/header' && id.length === 0) {
+    // A selection takes effect immediately for the next step; the last actual
+    // request header still names the previous model and must not override it.
+    if (event?.type === 'model/selection' && id.length === 0) {
+      if (typeof event.data?.model === 'string' && event.data.model.length > 0) {
+        id = event.data.model
+        provider = typeof event.data.provider === 'string' ? event.data.provider : ''
+        effort = typeof event.data.reasoningEffort === 'string' ? event.data.reasoningEffort : ''
+        break
+      }
+    } else if (event?.type === 'request/header' && id.length === 0) {
       const config = event.data?.header?.config
       if (typeof config?.model === 'string' && config.model.length > 0) {
         id = config.model

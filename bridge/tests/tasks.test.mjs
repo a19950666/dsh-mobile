@@ -461,6 +461,24 @@ test('runtime strip projects permission, model revision and reasoning effort fro
   assert.equal(runtimeFromEvents(events, { permission: { id: 'read-only', label: '只读（自定义）' } }).permission.label, '只读（自定义）')
   assert.equal(runtimeFromEvents([], { permission: { id: 'workspace-write' } }).permission.label, '工作区可写')
   assert.equal(runtimeFromEvents([]), null)
+  const selected = runtimeFromEvents([
+    ...events,
+    { type: 'model/selection', data: { provider: 'deepseek-official', model: 'deepseek-v4-pro', reasoningEffort: 'low' } },
+  ])
+  assert.equal(selected.model.provider, 'deepseek-official')
+  assert.equal(selected.model.id, 'deepseek-v4-pro')
+  assert.equal(selected.model.name, 'DeepSeek-V4-Pro')
+  assert.equal(selected.model.effort, 'Low')
+  assert.equal(selected.model.effortId, 'low')
+  assert.equal(selected.model.badge, undefined)
+  const reselected = runtimeFromEvents([
+    ...events,
+    { type: 'model/selection', data: { provider: 'deepseek-official', model: 'deepseek-v4-pro', reasoningEffort: 'low' } },
+    { type: 'model/selection', data: { provider: 'deepseek-official', model: 'deepseek-flash', reasoningEffort: 'high' } },
+  ])
+  assert.equal(reselected.model.name, 'DeepSeek-V4.1-Flash')
+  assert.equal(reselected.model.effort, 'High')
+  assert.equal(reselected.model.badge, '1214')
 })
 
 test('Craft status defaults to bridge-on clean mode, respects both switches, and hides when plugin state is absent', () => {

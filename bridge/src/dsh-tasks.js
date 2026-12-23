@@ -480,7 +480,9 @@ export function createDshTaskSource(ctx, { maxSessions = 24, maxHistoryTurns = 8
         const catalog = typeof controller?.catalog === 'function' ? await controller.catalog() : null
         let preferredProvider = ''
         try {
-          preferredProvider = ctx.sessions.get(sessionId)?.requestHeader?.()?.config?.provider ?? ''
+          const live = ctx.sessions.get(sessionId)
+          preferredProvider = runtimeFromEvents(live?.snapshotEvents?.() ?? [])?.model?.provider
+            ?? live?.requestHeader?.()?.config?.provider ?? ''
         } catch {
           preferredProvider = ''
         }
@@ -569,7 +571,7 @@ export function createDshTaskSource(ctx, { maxSessions = 24, maxHistoryTurns = 8
         const state = await account.getState()
         if (state?.status !== 'credential-stored') return { status: 'signed_out', wallets: [] }
         const result = await account.getBalance({
-          version: '1.14.0',
+          version: '1.14.1',
           locale: 'zh-CN',
           timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60,
         })

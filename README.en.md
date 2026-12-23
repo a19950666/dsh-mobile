@@ -2,7 +2,7 @@
 
 **Bring DeepSeek Harness to a HarmonyOS NEXT phone.** A lightweight host bridge runs on the desktop and a native ArkTS / ArkUI client runs on the phone. After pairing you can follow tasks, receive permission requests and decide them from the phone, continue conversations, save presented artifacts, and receive local notifications for task completion or low account balance.
 
-Current version: **1.14.0** (bridge protocol `v1`).
+Current version: App **1.14.0** / bridge **1.14.1** (bridge protocol `v1`).
 
 > Privacy: this repository contains only generic source and deployment templates. It does not contain real server addresses, owned domain names, router/LAN identifiers, administrative keys, device tokens, or real conversation screenshots. Hostnames in examples are placeholders; numeric loopback and reserved test addresses remain only where the software's local transport or tests require them.
 
@@ -16,6 +16,7 @@ Current version: **1.14.0** (bridge protocol `v1`).
 - **Local notifications**: completion/failure/attention and approval requests; tapping forces a fresh snapshot and opens the latest entry.
 - **Low-balance alert**: periodic check of the real wallet balance, configurable threshold, severity cooldown, and withdrawal after recovery or disabling. Only balance/threshold/state/time are stored.
 - **Session metrics strip**: DSH-compatible turns/steps, decode `tok/s`, cumulative tokens, cache-hit rate and context occupancy.
+- **1.14.1 bridge hotfix (no phone reinstall needed)**: DSH persists a model choice as a `model/selection` event while the last `request/header` still describes the previous actual request. Reading only the header made a chosen model appear to revert. The bridge now prefers the latest selection, so the next snapshot/poll immediately reflects the chosen model name, revision badge and effort. The model menu prefers the selected provider and removes duplicates. Permission/Craft write APIs are unchanged. The real phone task now reads back the selected `DeepSeek-V4.1-Flash High` and `Deep mode`.
 - **1.14.0 interactive runtime status strip**: every control can now be changed from the phone. Tap Permission to choose a preset; tap Bridge on/off to toggle the Craft MCP bridge; tap Clean/Deep mode to switch and wait for the plugin to drain; tap the model or revision badge to choose a model and an Off/Low/High/Max effort. Device-authenticated requests reach DSH `permissionPresets`, `sessionController.selectModel` and the Craft plugin’s own local authenticated API, then audit and refresh. Failures show a reason and leave state unchanged.
 - **1.13.0 runtime status strip**: above the metrics, matching the desktop composer toolbar — effective permission preset, Craft plugin MCP bridge on/off and clean/deep mode, model revision badge (for example 1214), display name and reasoning effort (for example DeepSeek-V4.1-Flash High). Read-only aggregation from session state and the optional plugin’s local state files; no plugin-management action is performed.
 - **Voice and images**: speech-to-text fills the composer for editing; images are selected through the system picker.
@@ -62,7 +63,7 @@ cd bridge
 .\bin\dsh-mobile-admin.cmd status
 ```
 
-A healthy bridge reports `version: 1.14.0`, protocol `1`, service `dsh-mobile-bridge`.
+A healthy bridge reports `version: 1.14.1`, protocol `1`, service `dsh-mobile-bridge`.
 
 ### Configuration
 

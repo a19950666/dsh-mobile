@@ -7,7 +7,7 @@
 | 项目 | 值 |
 |---|---|
 | 应用版本 | `1.14.0` / versionCode `1140000` |
-| 桥接版本 | `1.14.0`，协议 `v1` |
+| 桥接版本 | `1.14.1`，协议 `v1`（App 仍为1.14.0，无需重装） |
 | HarmonyOS 模式 | release / 未签名 |
 | 最终 HAP | `releases/DSH-Suixing-1.14.0-harmony-release-unsigned.hap` |
 | HAP 大小 | 537,681 字节 |
@@ -17,7 +17,7 @@
 `/health` 正常响应包含：
 
 ```json
-{"ok":true,"service":"dsh-mobile-bridge","protocol":1,"version":"1.14.0"}
+{"ok":true,"service":"dsh-mobile-bridge","protocol":1,"version":"1.14.1"}
 ```
 
 ## 2. 自动化验证
@@ -55,6 +55,7 @@
 ## 4. 验证边界
 
 - 真机上的最终签名与厂商系统差异需由设备方的签名包验证；本仓库的 release HAP 未签名。
+- 1.14.1 修复“改完仍显示旧模型”：真实手机审计显示多次 runtime_model_changed 已成功，但持久化日志先出现多条 `model/selection`，最新为 `deepseek-official/deepseek-flash/high`，其后没有新的请求头；旧逻辑只读上一次 `request/header` 仍为之前实际调用的模型，故回显错误。新增模型选择事件优先读取与回归断言；真实手机任务回读 `provider=deepseek-official,id=deepseek-flash,name=DeepSeek-V4.1-Flash,effort=High,effortId=high,badge=1214`、Craft `mode=deep`。真实手机任务的当前权限幂等提交也成功。模型选项由32条去重后按所选提供商排首位，首个为 DeepSeek-V4.1-Flash。App 1.14.0 的轮询/快照直接获得修复，无需重新安装。
 - 1.14.0 可交互运行时状态条：权限/模型通过DSH原生服务、Craft通过其本机Bearer接口。真实桥接验证：选项接口返回4个权限预设及去重后的模型目录；幂等提交当前权限与 deepseek-account/deepseek-flash/high 成功；Craft桥真实关→开、净室→深度→净室均成功并恢复原状态。最终release模拟器真实点击：权限打开运行时设置面板；MCP桥“关闭”后手机立即显示已关闭，再点“开启”恢复；点击当前模型卡片后桥接审计记录 runtime_model_changed 且面板关闭、状态条保持 High。新增38/38测试通过，release版本1140000。
 - 1.13.0 运行时状态条：新增 `runtime-presenter` 与 `craft-status` 单元测试，桥接共37/37通过。真实 debug 包在模拟器对话页显示 `完全权限 · 桥 开 · 净室模式 · 1214 DeepSeek-V4.1-Flash High`，与桌面工具栏一致；截图未纳入仓库。最终 release 构建成功并校验版本1130000/release/非调试。
 - 本报告不包含任何真实部署地址、凭据、设备 token 或服务器/路由器管理材料。
