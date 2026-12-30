@@ -1096,7 +1096,7 @@ struct Index {
 
   private async hydrateMessageImages(taskId: string): Promise<void> {
     if (this.api === null) return;
-    let changed = false;
+    const cachedUris: Map<string, string> = new Map<string, string>();
     const snapshots: ConversationMessageModel[] = [];
     for (const message of this.messages) snapshots.push(message);
     for (const message of snapshots) {
@@ -1111,22 +1111,32 @@ struct Index {
           const context = getContext(this) as common.UIAbilityContext;
           const ext = image.mediaType === 'image/png' ? 'png' : (image.mediaType === 'image/webp' ? 'webp' : (image.mediaType === 'image/gif' ? 'gif' : 'jpg'));
           const path = context.cacheDir + '/dsh-chat-' + image.attachmentId.replace(/[^A-Za-z0-9_-]/g, '') + '.' + ext;
-          const file = fileIo.openSync(path, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
+          const file: fileIo.File = await fileIo.open(path,
+            fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
           try {
-            fileIo.writeSync(file.fd, data);
+            const written: number = await fileIo.write(file.fd, data);
+            if (written !== data.byteLength) throw new Error('图片缓存没有完整写入');
           } finally {
-            fileIo.closeSync(file);
+            await fileIo.close(file);
           }
-          image.uri = 'file://' + path;
-          changed = true;
+          if (this.detailTaskId !== taskId) return;
+          cachedUris.set(image.attachmentId, 'file://' + path);
         } catch (error) {
+          if (this.detailTaskId !== taskId) return;
           // A deleted or unavailable attachment is simply not shown; text remains.
         }
       }
     }
-    if (changed && this.detailTaskId === taskId) {
+    if (cachedUris.size > 0 && this.detailTaskId === taskId) {
+      // Polling or pagination may have replaced the messages during the writes.
       const next: ConversationMessageModel[] = [];
-      for (const message of snapshots) next.push(message);
+      for (const message of this.messages) {
+        for (const image of message.images) {
+          const uri: string | undefined = cachedUris.get(image.attachmentId);
+          if (uri !== undefined) image.uri = uri;
+        }
+        next.push(message);
+      }
       this.messages = next;
       this.imageRenderVersion++;
     }
